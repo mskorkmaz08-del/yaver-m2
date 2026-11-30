@@ -100,7 +100,14 @@ export function miniPlan() {
     parts: PARTS.map(([id, type, label, value, why, tag]) => ({ id, type, label, value, why, tag, pins: KINDS[type] })),
     wires, steps, stages: [], tips: [], warnings: ["Wire the LCD first and test it: turn the pot until you see letters."],
     code: PIN_MAP,
-    mini: true,
+    mini: {
+      name: "Mini Yaver",
+      home: "mini-yaver",
+      wires: "mini-yaver/wires",
+      next: "mini-yaver/code",
+      nextLabel: "The code ▶",
+      done: `<p>All six parts wired. Each wire runs on its own path, like a line on a chart: up from its plug, along, and straight down, so no two touch. Turn the view to follow any wire: each end is labelled.</p><p><a class="ac-btn" href="#academy/mini-yaver/wires">📋 Wire list</a> every wire numbered: from, to, colour and the hole it plugs into.</p><p class="tip">Next: upload the sketch, open the <a href="mini-yaver/" target="_blank" rel="noopener">brain page</a> in Chrome, and see how the code works.</p>`,
+    },
     pinTags: true,
   };
   return cached;

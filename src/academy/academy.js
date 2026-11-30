@@ -19,6 +19,7 @@ import { KIT, kitPlan } from "./kit.js?v=28";
 import { isOn, onSwitch } from "../switches.js?v=28";
 import { MiniYaver } from "./miniyaver.js?v=28";
 import { miniPlan } from "./miniyaver-3d.js?v=28";
+import { armPlan } from "./robotarm-3d.js?v=28";
 
 const VERSION = new URL(import.meta.url).searchParams.get("v") ?? "dev";
 export const MODULES = [ELECTRONICS, ARDUINO, ESP32];
@@ -143,11 +144,23 @@ function miniBlock() {
     <div class="kit-block">
       <h2><span>Project</span>Mini Yaver: AI on your Uno</h2>
       <div class="ac-cards">
-        <button class="ac-card ac-sim-card" data-mini="3d"><b class="ac-num">🧊</b><span><strong>1. Build it in 3D</strong><small>Five parts on a breadboard, 6 steps: LCD face, button, buzzer, sound sensor. Every wire end is labelled with its pin.</small></span></button>
+        <button class="ac-card ac-sim-card" data-mini="3d"><b class="ac-num">🧊</b><span><strong>1. Build it in 3D</strong><small>Six parts on a breadboard, 7 steps: LCD face, button, buzzer, RGB light, sound sensor. Every wire end is labelled with its pin.</small></span></button>
         <button class="ac-card ac-sim-card" data-mini="wires"><b class="ac-num">📋</b><span><strong>Wire list</strong><small>Every jumper numbered: from, to, colour and the hole it plugs into. Printable.</small></span></button>
         <button class="ac-card ac-sim-card" data-mini="wiring"><b class="ac-num">🔌</b><span><strong>Wiring map</strong><small>The same circuit flat: click any part or Uno pin to follow its wires.</small></span></button>
-        <button class="ac-card ac-sim-card" data-mini="code"><b class="ac-num">💻</b><span><strong>2. Understand the code</strong><small>The Uno sketch and the brain page, 8 short sections.</small></span></button>
+        <button class="ac-card ac-sim-card" data-mini="code"><b class="ac-num">💻</b><span><strong>2. Understand the code</strong><small>The Uno sketch and the brain page, 11 short sections.</small></span></button>
         <a class="ac-card ac-sim-card" href="mini-yaver/" target="_blank" rel="noopener"><b class="ac-num">🧠</b><span><strong>3. Talk to it</strong><small>Open the brain page in Chrome, connect the Uno, clap twice.</small></span></a>
+      </div>
+    </div>`;
+}
+
+// The robot arm project: a stepper base, two servos, a joystick and a knob.
+function armBlock() {
+  return `
+    <div class="kit-block">
+      <h2><span>Project</span>Robot arm: 3 joints from your kit</h2>
+      <div class="ac-cards">
+        <a class="ac-card ac-sim-card" href="#academy/robot-arm"><b class="ac-num">🦾</b><span><strong>Build it in 3D</strong><small>Stepper base, two servos, joystick and a knob: 6 steps, every wire end labelled with its pin.</small></span></a>
+        <a class="ac-card ac-sim-card" href="https://github.com/mskorkmaz08-del/yaver-m2/blob/main/robot-arm/RobotArm3/RobotArm3.ino" target="_blank" rel="noopener"><b class="ac-num">💻</b><span><strong>The sketch</strong><small>RobotArm3.ino: drive it with the joystick and knob, remember positions and play them back.</small></span></a>
       </div>
     </div>`;
 }
@@ -156,6 +169,7 @@ function renderMenu() {
   let n = 0;
   ui.menu.innerHTML = `
     ${miniBlock()}
+    ${armBlock()}
     ${kitBlock()}
     ${projectBlock()}
     <h1>Robotics course</h1>
@@ -269,6 +283,7 @@ export function go(where, { push = true } = {}) {
   const kit = where.startsWith("kit/") ? kitPlan(where.slice(4)) : null;
   if (where === "sim") openSim();
   else if (where === "mini-yaver/3d") openLesson(projectLesson(miniPlan()));
+  else if (where === "robot-arm" || where === "robot-arm/3d") openLesson(projectLesson(armPlan()));
   else if (where === "mini-yaver" || where.startsWith("mini-yaver/")) openMini(where.slice(11));
   else if (kit) openLesson(projectLesson(kit));
   else if (project) openLesson(projectLesson(project, { change: (text) => plan(text, project) }));
@@ -306,9 +321,9 @@ function openLesson(l) {
   state = lesson.setup(ctx);
   ui.lesson.hidden = false;
   $(".ac-lesson-title").textContent = lesson.title;
-  $(".ac-lesson-module").textContent = lesson.mini ? "Mini Yaver · 3D build" : lesson.kit ? `My kit · Lesson ${lesson.kit.n} of ${KIT.lessons.length}` : lesson.custom ? "Project tutor" : `Module ${lesson.moduleIndex + 1} · ${lesson.module.title}`;
+  $(".ac-lesson-module").textContent = lesson.mini ? `${lesson.mini.name} · 3D build` : lesson.kit ? `My kit · Lesson ${lesson.kit.n} of ${KIT.lessons.length}` : lesson.custom ? "Project tutor" : `Module ${lesson.moduleIndex + 1} · ${lesson.module.title}`;
   ui.crumbs.innerHTML = lesson.mini
-    ? `<button class="ac-link" data-act="menu">Academy</button> › <button class="ac-link" data-act="mini">Mini Yaver</button> › 3D build · <a class="ac-link" href="#academy/mini-yaver/wires">📋 Wire list</a>`
+    ? `<button class="ac-link" data-act="menu">Academy</button> › ${lesson.mini.home === "mini-yaver" ? `<button class="ac-link" data-act="mini">${esc(lesson.mini.name)}</button> › 3D build` : `${esc(lesson.mini.name)} · 3D build`}${lesson.mini.wires ? ` · <a class="ac-link" href="#academy/${lesson.mini.wires}">📋 Wire list</a>` : ""}`
     : `<button class="ac-link" data-act="menu">${lesson.kit ? "My kit" : lesson.custom ? "Projects" : "Course"}</button> › ${esc(lesson.title)}`;
   $(".ac-dots").innerHTML = lesson.steps.map((s, i) => `<button class="ac-dot" data-step="${i}" title="${s.title}"></button>`).join("");
   goStep(0);
@@ -329,7 +344,7 @@ function goStep(i) {
   const last = stepIndex === lesson.steps.length - 1;
   const nextLesson = LESSONS[LESSONS.indexOf(lesson) + 1];
   const nextKit = lesson.kit ? KIT.lessons[lesson.kit.n] : null;
-  $("[data-act=next]").innerHTML = last ? (lesson.mini ? "The code ▶" : lesson.kit ? (nextKit ? `Next: ${esc(nextKit.title)} ▶` : "All lessons ▶") : lesson.custom ? "All projects ▶" : nextLesson ? "Next lesson ▶" : "To the simulator ▶") : "Next ▶";
+  $("[data-act=next]").innerHTML = last ? (lesson.mini ? lesson.mini.nextLabel : lesson.kit ? (nextKit ? `Next: ${esc(nextKit.title)} ▶` : "All lessons ▶") : lesson.custom ? "All projects ▶" : nextLesson ? "Next lesson ▶" : "To the simulator ▶") : "Next ▶";
   if (step.camera) stage.flyTo(step.camera);
   step.enter(ctx, state);
   if (last && lesson.kit) markDone(`kit-${lesson.kit.id}`);
@@ -340,7 +355,7 @@ function next() {
   if (view === "mini") return mini.next();
   if (view !== "lesson") return;
   if (stepIndex < lesson.steps.length - 1) return goStep(stepIndex + 1);
-  if (lesson.mini) return go("mini-yaver/code");
+  if (lesson.mini) return go(lesson.mini.next);
   if (lesson.kit) { const nk = KIT.lessons[lesson.kit.n]; return go(nk ? `kit/${nk.id}` : "menu"); }
   if (lesson.custom) return go("menu");
   const nextLesson = LESSONS[LESSONS.indexOf(lesson) + 1];
@@ -555,6 +570,7 @@ export function command(raw) {
   if (/\b(back|previous|last step)\b/.test(text) && !/\bhome\b/.test(text) && view === "lesson") { prev(); return "Going back."; }
   if (/\b(repeat|again|replay)\b/.test(text) && view === "lesson") { goStep(stepIndex); return "Once more."; }
   if (/\b(menu|all lessons|course map|lesson list)\b/.test(text)) { go("menu"); return "Here's the course."; }
+  if (/\brobot ?arm\b/.test(text)) { go("robot-arm"); return "Opening the robot arm build."; }
   if (/\bmini ?yaver\b/.test(text)) { go(/\bcode\b/.test(text) ? "mini-yaver/code" : /\b(wire list|spec|list)\b/.test(text) ? "mini-yaver/wires" : /\b(map|flat|2d)\b/.test(text) ? "mini-yaver" : "mini-yaver/3d"); return "Opening the Mini Yaver tutorial."; }
   if (view === "mini" && /\b(the )?code\b/.test(text) && /\b(show|open|go to)\b/.test(text)) { mini.setTab("code"); return "Here's the code."; }
   if (view === "mini" && /\bwiring\b/.test(text)) { mini.setTab("wiring"); return "Here's the wiring."; }

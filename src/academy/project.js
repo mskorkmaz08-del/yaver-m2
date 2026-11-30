@@ -390,8 +390,8 @@ function layout(ctx, plan) {
   const under = surfaces(objects.values());
   const col = (c) => WIRE_COLORS[c] ?? WIRE_COLORS.blue;
   const lay = (e, color) => benchWire(e.a, e.b, col(color), under);
-  // Mini Yaver's many wires go through a harness: each on its own path, none
-  // touching another.
+  // A guided build's (Mini Yaver's, the robot arm's) many wires go through a
+  // harness: each on its own path, none touching another.
   const items = plan.mini ? [
     ...plan.wires.map((w, i) => ({ a: bench.wires[i].a, b: bench.wires[i].b, color: col(w.color), skip: bench.wires[i].skip, at: i })),
     ...bench.bridges.map((br) => ({ a: br.a, b: br.b, color: col(br.color), at: br.at, bridge: true })),
@@ -509,7 +509,7 @@ export function projectLesson(plan, hooks = {}) {
     show: Infinity, lines: st.lines ?? [], code: st.code, stage: i,
   }));
   if (plan.mini) {
-    steps.push({ title: "All wired", text: `<p>All five parts wired. Each wire runs on its own path, like a line on a chart: up from its plug, along, and straight down, so no two touch. Turn the view to follow any wire: each end is labelled.</p><p><a class="ac-btn" href="#academy/mini-yaver/wires">📋 Wire list</a> every wire numbered: from, to, colour and the hole it plugs into.</p><p class="tip">Next: upload the sketch, open the <a href="mini-yaver/" target="_blank" rel="noopener">brain page</a> in Chrome, and see how the code works.</p>`, show: Infinity, allTags: true, lines: [] });
+    steps.push({ title: "All wired", text: plan.mini.done, show: Infinity, allTags: true, lines: [] });
     return lessonObject(plan, hooks, steps, partAt, wireAt);
   }
   if (plan.kit) {
