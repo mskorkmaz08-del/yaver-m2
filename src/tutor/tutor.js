@@ -8,8 +8,8 @@
 // The board is a page the AI writes. It runs in a sandboxed frame with no
 // access to this app, its keys or its storage; it can only send two kinds of
 // message back: "ask this" and "he's pointing at that".
-import { askTutor, applyEdits, earlySay, tutorBrain } from "./brain.js?v=29";
-import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=29";
+import { askTutor, applyEdits, earlySay, tutorBrain, macBridge, BRIDGE_CMD } from "./brain.js?v=30";
+import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=30";
 
 const STORE = "yaver-tutor";
 const KEEP = 14; // questions (with their boards) kept in a lesson
@@ -93,10 +93,21 @@ function build() {
         <button class="tu-brain" type="button" title="Which AI is teaching"></button>
       </div>
       <form class="tu-key" hidden>
-        <p><b>Connect Claude.</b> Paste an Anthropic API key once; it stays in this browser and only ever goes to Anthropic. Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (API Keys, then Create Key). Claude is paid per use: a board costs a few cents.</p>
-        <div class="tu-key-row"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"><button type="submit">Save</button></div>
-        <p class="tu-key-note"></p>
-        <div class="tu-key-actions"><button type="button" class="tu-link tu-key-forget">Forget the Claude key</button><button type="button" class="tu-link tu-key-close">Close</button></div>
+        <p><b>Use Claude with your Claude plan</b> (Pro is enough, nothing extra to pay). Once, on this Mac:</p>
+        <ol>
+          <li>Open <b>Terminal</b>, type <code>claude</code> and press Return, type <code>/login</code> and sign in with your Claude account, then <code>/exit</code>. (No Claude Code yet? <a href="https://claude.com/claude-code" target="_blank" rel="noopener">Get it here</a>.)</li>
+          <li>Paste this line into Terminal and press Return: <code class="tu-cmd"></code><button type="button" class="tu-copy">Copy the line</button></li>
+          <li>Come back here and click <b>Check again</b>.</li>
+        </ol>
+        <p class="tu-mac-note"></p>
+        <div class="tu-key-actions"><button type="button" class="tu-check">Check again</button><button type="button" class="tu-link tu-key-close">Close</button></div>
+        <details class="tu-api">
+          <summary>Or use an Anthropic API key (paid per use)</summary>
+          <p>Paste a key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>; it stays in this browser and only goes to Anthropic. A board costs a few cents.</p>
+          <div class="tu-key-row"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"><button type="submit">Save</button></div>
+          <p class="tu-key-note"></p>
+          <button type="button" class="tu-link tu-key-forget">Forget the API key</button>
+        </details>
       </form>
       <h1 class="tu-title"></h1>
       <p class="tu-say"></p>
@@ -127,7 +138,7 @@ function build() {
     root, frame: $(".tu-frame"), empty: $(".tu-empty"), starters: $(".tu-starters"),
     title: $(".tu-title"), say: $(".tu-say"), status: $(".tu-status"), statusText: $(".tu-status-text"),
     chips: $(".tu-chips"), trail: $(".tu-trail"), focus: $(".tu-focus"), focusName: $(".tu-focus b"),
-    ask: $(".tu-ask"), input: $(".tu-ask input"), brain: $(".tu-brain"), key: $(".tu-key"), keyNote: $(".tu-key-note"),
+    ask: $(".tu-ask"), input: $(".tu-ask input"), brain: $(".tu-brain"), key: $(".tu-key"), keyNote: $(".tu-key-note"), macNote: $(".tu-mac-note"),
     undo: $(".tu-undo"), fresh: $(".tu-new"),
   };
   for (const q of STARTERS) el.starters.append(chip(q));
@@ -144,6 +155,12 @@ function build() {
   el.undo.addEventListener("click", () => undo());
   el.fresh.addEventListener("click", () => newLesson());
   el.brain.addEventListener("click", () => { el.key.hidden = !el.key.hidden; showKey(); });
+  $(".tu-cmd").textContent = BRIDGE_CMD;
+  $(".tu-copy").addEventListener("click", async (e) => {
+    try { await navigator.clipboard.writeText(BRIDGE_CMD); e.target.textContent = "Copied. Now paste it into Terminal"; }
+    catch { e.target.textContent = "Select the line above and press Cmd+C"; }
+  });
+  $(".tu-check").addEventListener("click", () => checkMac());
   $(".tu-key-close").addEventListener("click", () => { el.key.hidden = true; });
   $(".tu-key-forget").addEventListener("click", () => { forgetClaudeKey(); showKey(); showBrain(); });
   el.key.addEventListener("submit", (e) => {
@@ -222,14 +239,35 @@ function showAll() {
 
 async function showBrain() {
   const brain = await tutorBrain();
-  el.brain.textContent = brain === "claude" ? "Claude" : brain === "gemini" ? "Gemini · add Claude" : "Connect Claude";
-  el.brain.dataset.brain = brain || "none";
+  lastMac = brain === "mac" ? "ready" : lastMac === "ready" ? "none" : lastMac;
+  el.brain.textContent = brain === "mac" ? "Claude · your Mac" : brain === "claude" ? "Claude · API key" : brain === "gemini" ? "Gemini · connect Claude" : "Connect Claude";
+  el.brain.title = brain === "mac" ? "Claude Code on this Mac, on your Claude plan" : "Which AI is teaching: click to connect Claude";
+  el.brain.dataset.brain = brain === "mac" || brain === "claude" ? "claude" : brain || "none";
+  return brain;
 }
 
 function showKey() {
-  el.keyNote.textContent = claudeKey() ? "A Claude key is saved. Paste a new one to replace it." : "";
+  el.keyNote.textContent = claudeKey() ? "An API key is saved. Paste a new one to replace it." : "";
   el.key.querySelector(".tu-key-forget").hidden = !claudeKey();
 }
+
+// "Check again": looks for the bridge on this Mac.
+async function checkMac(quiet = false) {
+  if (!quiet) el.macNote.textContent = "Looking for Claude on this Mac…";
+  const state = await macBridge(true);
+  lastMac = state;
+  el.macNote.textContent = state === "ready" ? "Connected: Claude on your Mac is your tutor now."
+    : state === "old" ? "Found the bridge, but it's an older version. Paste the line into Terminal once more to update it, then Check again."
+    : quiet ? "" : "Not found yet. Did the line finish in Terminal? If it said \"node: command not found\", install Node from nodejs.org first, then paste the line again.";
+  showBrain();
+  if (state === "ready") {
+    setTimeout(() => { if (macState() === "ready") el.key.hidden = true; }, 1500);
+    if (pendingQuestion) { const q = pendingQuestion; pendingQuestion = null; ask(q); }
+  }
+  return state;
+}
+let lastMac = "none";
+const macState = () => lastMac;
 
 function setFocus(name) {
   focus = name.slice(0, 120);
@@ -263,10 +301,10 @@ export async function ask(question, { problem = "" } = {}) {
     el.key.hidden = false;
     showKey();
     setStatus("");
-    el.say.textContent = "Connect Claude first: paste your Anthropic key above, and I'll show you that right away.";
-    return { say: "I need a Claude key first, sir. Paste it in the box on the left." };
+    el.say.textContent = "Connect Claude first (the steps are above), and I'll show you that right away.";
+    return { say: "I need to be connected to Claude first, sir. The steps are on the left." };
   }
-  const who = brain === "claude" ? "Claude" : "Gemini";
+  const who = brain === "mac" ? "Claude on your Mac" : brain === "claude" ? "Claude" : "Gemini";
   const asked = focus;
   setFocus("");
   if (!problem) {
@@ -275,6 +313,11 @@ export async function ask(question, { problem = "" } = {}) {
     el.chips.replaceChildren();
   }
   setStatus(problem ? `${who} is fixing a glitch on the board…` : `${who} is thinking…`);
+  // Claude on the Mac answers all at once: count the seconds meanwhile.
+  const t0 = Date.now();
+  const ticker = brain === "mac" ? setInterval(() => {
+    if (my === job) setStatus(`${who} is ${problem ? "fixing the board" : "drawing the board"}… ${Math.round((Date.now() - t0) / 1000)} s`);
+  }, 1000) : 0;
   let spoke = false;
   const onText = (soFar) => {
     if (my !== job) return;
@@ -326,6 +369,8 @@ export async function ask(question, { problem = "" } = {}) {
     setTimeout(() => el.say.classList.remove("error"), 6000);
     if (err.needKey) { el.key.hidden = false; showKey(); }
     throw err;
+  } finally {
+    clearInterval(ticker);
   }
 }
 
@@ -374,7 +419,16 @@ function newLesson() {
 
 export function setHome(fn) { goHome = fn; }
 export function setSpeak(fn) { speak = fn; }
-export function resume() { build(); showAll(); }
+// The first time the room opens without Claude, the steps to connect it show.
+let offered = false;
+export async function resume() {
+  build();
+  showAll();
+  if (offered) return;
+  offered = true;
+  const brain = await showBrain();
+  if (brain !== "mac" && brain !== "claude") { el.key.hidden = false; showKey(); checkMac(true); }
+}
 export function pause() {}
 
 // Voice commands while the room is open. Returns what to say, or null.

@@ -4,15 +4,54 @@
 // Each follow-up question gets the board as it is now, so Claude can expand
 // or change what's shown instead of starting over.
 //
-// Claude needs an Anthropic API key, pasted once and kept in this browser
-// (the same one the project tutor uses). Without it, Gemini (the free key
-// Yaver already has) draws the boards instead.
-import { claudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=29";
-import { geminiSettings } from "../assistant/keys.js?v=29";
-import { pickChatModel } from "../assistant/gemini.js?v=29";
+// Which Claude, in order:
+// 1. "mac": Claude Code on this Mac, signed in to his Claude subscription,
+//    through the Yaver bridge (bridge/yaver-bridge.mjs in the yaver repo) at
+//    http://127.0.0.1:8787. Nothing to pay beyond the plan he has.
+// 2. "claude": the Anthropic API with a key pasted once (paid per use).
+// 3. "gemini": the free Gemini key Yaver already has.
+import { claudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=30";
+import { geminiSettings } from "../assistant/keys.js?v=30";
+import { pickChatModel } from "../assistant/gemini.js?v=30";
 
-// Which brain draws: "claude", "gemini" or null (no key yet).
+// ---- Claude on this Mac (the Yaver bridge) ------------------------------------------
+
+// The one Terminal line that installs the bridge (it then starts with the Mac).
+export const BRIDGE_CMD = "mkdir -p ~/yaver-bridge && curl -fsSL -o ~/yaver-bridge/yaver-bridge.mjs https://raw.githubusercontent.com/mskorkmaz08-del/yaver/main/bridge/yaver-bridge.mjs && node ~/yaver-bridge/yaver-bridge.mjs --install";
+const BRIDGES = ["http://127.0.0.1:8787", "http://localhost:8787"];
+const MAC_MODEL = "sonnet"; // Claude Code's current Sonnet: quick, and kind to the plan's limits
+
+let mac = null;           // { url, token } once paired
+let macState = { at: 0, state: "none" }; // "ready" | "old" (bridge without /ask) | "none"
+
+// Finds the bridge on this Mac and checks it can draw boards. Remembered for
+// 30 seconds (10 when it wasn't there), so asking stays quick.
+export async function macBridge(force = false) {
+  if (!force && Date.now() - macState.at < (macState.state === "none" ? 10000 : 30000)) return macState.state;
+  let state = "none";
+  for (const host of mac ? [mac.url, ...BRIDGES] : BRIDGES) {
+    try {
+      if (!mac || mac.url !== host) {
+        const res = await fetch(`${host}/pair`, { signal: AbortSignal.timeout(1200) });
+        if (!res.ok) continue;
+        const { token } = await res.json();
+        if (!token) continue;
+        mac = { url: host, token };
+      }
+      const health = await fetch(`${host}/health`, { headers: { Authorization: `Bearer ${mac.token}` }, signal: AbortSignal.timeout(1500) });
+      if (health.status === 401) { mac = null; continue; }
+      if (!health.ok) continue;
+      state = (await health.json()).ask ? "ready" : "old";
+      break;
+    } catch { if (mac?.url === host) mac = null; }
+  }
+  macState = { at: Date.now(), state };
+  return state;
+}
+
+// Which brain draws: "mac", "claude", "gemini" or null (nothing set up).
 export async function tutorBrain() {
+  if ((await macBridge()) === "ready") return "mac";
   if (claudeKey()) return "claude";
   return (await geminiSettings()).geminiKey ? "gemini" : null;
 }
@@ -98,10 +137,36 @@ export async function askTutor(question, { lesson, focus = "", problem = "", red
   const brain = await tutorBrain();
   if (!brain) throw Object.assign(new Error("The tutor needs an AI key first."), { needKey: true });
   const text = userText(question, { lesson, focus, problem, redo });
-  const raw = brain === "claude" ? await askClaude(text, onText, signal) : await askGemini(text, signal);
+  const raw = brain === "mac" ? await askMac(text, signal)
+    : brain === "claude" ? await askClaude(text, onText, signal)
+    : await askGemini(text, signal);
   const reply = parseReply(raw);
   reply.brain = brain;
   return reply;
+}
+
+async function askMac(text, signal) {
+  let res;
+  try {
+    res = await fetch(`${mac.url}/ask`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${mac.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ system: PROMPT, prompt: text, schema: SCHEMA, model: MAC_MODEL, effort: "medium" }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(320000)].filter(Boolean)),
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    macState.at = 0;
+    throw new Error("Couldn't reach Claude on your Mac. Is the Yaver bridge running?");
+  }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = String(out.error || `the bridge answered ${res.status}`);
+    if (/login|log in|auth|credential/i.test(msg)) throw new Error("Claude Code on the Mac isn't signed in. In Terminal run claude, type /login, then /exit.");
+    if (/limit|usage/i.test(msg)) throw new Error("Your Claude plan's usage limit is reached for now. It resets in a few hours.");
+    throw new Error(`Claude on your Mac: ${msg}`);
+  }
+  return typeof out.result === "string" ? out.result : JSON.stringify(out.result ?? {});
 }
 
 async function askClaude(text, onText, signal) {

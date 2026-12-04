@@ -114,3 +114,19 @@ body[data-view="tutor"] .yaver-voice { display: none !important; }
   .tu-stage { margin: 8px 8px 0; }
   .tu-starters { grid-template-columns: 1fr; }
 }
+
+/* Connecting Claude on this Mac */
+.tu-key ol { margin: 0 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.tu-key code { background: rgba(255, 255, 255, 0.06); border-radius: 4px; padding: 1px 4px; font-size: 12px; }
+.tu-key code.tu-cmd { display: block; margin: 6px 0; padding: 6px 8px; font-size: 11px; line-height: 1.4; word-break: break-all; user-select: all; }
+.tu-key button.tu-copy, .tu-key button.tu-check {
+  font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  background: rgba(255, 209, 102, 0.14); color: var(--text); border: 1px solid rgba(255, 209, 102, 0.55);
+}
+.tu-key-actions { align-items: center; }
+.tu-mac-note { color: #06d6a0; }
+.tu-mac-note:empty { display: none; }
+.tu-api { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.tu-api summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.tu-api p { margin: 8px 0; }
+.tu-side { overflow-y: auto; }

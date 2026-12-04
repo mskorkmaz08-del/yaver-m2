@@ -3,10 +3,10 @@
 // shows in 3D. It asks Google Gemini with the free key Yaver already has, or
 // Claude when an Anthropic API key has been added. Both keys stay in this
 // browser and go only to Google or Anthropic.
-import { geminiSettings } from "../assistant/keys.js?v=29";
-import { pickChatModel } from "../assistant/gemini.js?v=29";
-import { KINDS } from "./project-parts.js?v=29";
-import { claudeKey, saveClaudeKey, forgetClaudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=29";
+import { geminiSettings } from "../assistant/keys.js?v=30";
+import { pickChatModel } from "../assistant/gemini.js?v=30";
+import { KINDS } from "./project-parts.js?v=30";
+import { claudeKey, saveClaudeKey, forgetClaudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=30";
 
 export { claudeKey, saveClaudeKey, forgetClaudeKey };
 

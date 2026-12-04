@@ -131,7 +131,7 @@ const frame = () => page.frameLocator(".tu-frame");
 
 // 1. A starter question.
 check(await page.locator(".tu-starters .tu-chip").count() >= 6, "the empty room offers robotics starters");
-check((await page.locator(".tu-brain").textContent()) === "Claude", "the brain label says Claude");
+check((await page.locator(".tu-brain").textContent()) === "Claude · API key", "the brain label says Claude (API key)");
 reply({ say: "Here is a servo opened up, sir. The gear on the left turns the output shaft.", title: "Inside a servo", suggestions: ["What does the potentiometer do?", "How strong is a DS3225?", "How would my robot arm use this?"], edits: [], html: SERVO });
 await page.locator(".tu-starters .tu-chip", { hasText: "servo motor" }).click();
 await page.waitForFunction(() => document.querySelector(".tu-frame")?.srcdoc?.includes("Inside a servo") && !document.getElementById("tutor").classList.contains("busy"));
@@ -220,6 +220,7 @@ await page.press(".tu-ask input", "Enter");
 await page.waitForSelector(".tu-key:not([hidden])");
 check(true, "without a key the Connect Claude box opens");
 reply({ say: "A gear ratio compares teeth.", title: "Gear ratio", suggestions: [], edits: [], html: "<!doctype html><html><head></head><body><h1 id=r>Ratio</h1></body></html>" });
+await page.click(".tu-api summary");
 await page.fill(".tu-key input", "sk-ant-another");
 await page.press(".tu-key input", "Enter");
 await page.waitForFunction(() => document.querySelector(".tu-frame").srcdoc.includes("id=r"));
