@@ -67,7 +67,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{content_type}' 'http://127.0.0.1:8788/vendor/npm/@anthropic-ai/sdk@1.17.0/+esm')" = text/javascript
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8788/vendor/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8788/gym/)" = 200
-          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8788/../../Info.plist')" = 404
+          test "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8788/../../Info.plist')" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://127.0.0.1:8788' http://127.0.0.1:8788/pair)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://mskorkmaz08-del.github.io' -H 'Access-Control-Request-Private-Network: true' http://127.0.0.1:8788/ask)" = 204
           # /ask runs a pretend Claude Code placed where the app looks for it.
