@@ -6,19 +6,22 @@
 //
 // Which Claude, in order:
 // 1. "mac": Claude Code on this Mac, signed in to his Claude subscription,
-//    through the Yaver bridge (bridge/yaver-bridge.mjs in the yaver repo) at
-//    http://127.0.0.1:8787. Nothing to pay beyond the plan he has.
+//    through the Yaver Mark II Mac app (mac/YaverMarkII.swift, port 8788) or
+//    Mark One's Yaver bridge (bridge/yaver-bridge.mjs in the yaver repo, port
+//    8787). Nothing to pay beyond the plan he has.
 // 2. "claude": the Anthropic API with a key pasted once (paid per use).
 // 3. "gemini": the free Gemini key Yaver already has.
-import { claudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=30";
-import { geminiSettings } from "../assistant/keys.js?v=30";
-import { pickChatModel } from "../assistant/gemini.js?v=30";
+import { claudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=31";
+import { geminiSettings } from "../assistant/keys.js?v=31";
+import { pickChatModel } from "../assistant/gemini.js?v=31";
 
 // ---- Claude on this Mac (the Yaver bridge) ------------------------------------------
 
 // The one Terminal line that installs the bridge (it then starts with the Mac).
 export const BRIDGE_CMD = "mkdir -p ~/yaver-bridge && curl -fsSL -o ~/yaver-bridge/yaver-bridge.mjs https://raw.githubusercontent.com/mskorkmaz08-del/yaver/main/bridge/yaver-bridge.mjs && node ~/yaver-bridge/yaver-bridge.mjs --install";
-const BRIDGES = ["http://127.0.0.1:8787", "http://localhost:8787"];
+// The Mac app first, then Mark One's bridge.
+export const MAC_APP_URL = "https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/Yaver-Mark-II-Mac.zip";
+const BRIDGES = ["http://127.0.0.1:8788", "http://127.0.0.1:8787", "http://localhost:8788", "http://localhost:8787"];
 const MAC_MODEL = "sonnet"; // Claude Code's current Sonnet: quick, and kind to the plan's limits
 
 let mac = null;           // { url, token } once paired

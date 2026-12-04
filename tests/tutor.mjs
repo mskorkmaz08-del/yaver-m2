@@ -220,7 +220,7 @@ await page.press(".tu-ask input", "Enter");
 await page.waitForSelector(".tu-key:not([hidden])");
 check(true, "without a key the Connect Claude box opens");
 reply({ say: "A gear ratio compares teeth.", title: "Gear ratio", suggestions: [], edits: [], html: "<!doctype html><html><head></head><body><h1 id=r>Ratio</h1></body></html>" });
-await page.click(".tu-api summary");
+await page.click(".tu-api-key summary");
 await page.fill(".tu-key input", "sk-ant-another");
 await page.press(".tu-key input", "Enter");
 await page.waitForFunction(() => document.querySelector(".tu-frame").srcdoc.includes("id=r"));

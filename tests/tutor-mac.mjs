@@ -74,7 +74,8 @@ try {
   await page.goto(`${BASE}/?debug#tutor`);
   await page.waitForSelector(".tu-key:not([hidden])");
   check(true, "without Claude, the room opens the steps to connect it");
-  check((await page.locator(".tu-cmd").textContent()).includes("yaver-bridge.mjs --install"), "the steps show the Terminal line");
+  check((await page.locator(".tu-download").getAttribute("href")).endsWith("/releases/download/mac-latest/Yaver-Mark-II-Mac.zip"), "the steps link the Mac app download");
+  check((await page.locator(".tu-cmd").textContent()).includes("yaver-bridge.mjs --install"), "the Terminal line is there too");
   check(/Connect Claude/.test(await page.locator(".tu-brain").textContent()), "the brain label asks to connect Claude");
 
   await startBridge();

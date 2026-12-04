@@ -63,10 +63,19 @@ Click **Tutor** on the home screen, or just ask Yaver something to learn: "show 
 - **Follow-ups work on what's shown.** "Make the gear bigger", "show the inside", "what's that part?": the tutor gets the current board and the lesson so far, and changes the board in place (small edits) or redraws it (big changes). Clicking a part on the board tells the tutor what you're pointing at; "Ask about this" buttons on the board ask it directly.
 - **Undo last step**, clicking an earlier question to go back to it, and **New lesson**. The lesson is kept in this browser (`yaver-tutor`).
 - By voice: anything you say in the room goes to the tutor ("new lesson", "undo" and "go home" still work). With Gemini Live, Yaver calls its `tutor` tool and tells you what the board shows.
-- **The brain is Claude on your Mac, on your Claude plan** (Pro is enough; no API bill). The room finds the Yaver bridge from Mark One (`bridge/yaver-bridge.mjs` in the yaver repo) at `http://127.0.0.1:8787` by itself and sends each question to its `POST /ask`, which runs Claude Code (`claude -p`, Sonnet, no tools) under your subscription. Setup, once, shown in the room: sign in to Claude Code (`claude`, `/login`), paste the bridge's install line into Terminal, click **Check again**. A bridge set up before December 2026 needs the line pasted once more (the room says so).
+- **The brain is Claude on your Mac, on your Claude plan** (Pro is enough; no API bill), through the **Yaver Mark II Mac app** (below) at `http://127.0.0.1:8788`, or Mark One's Yaver bridge at `:8787`. The room finds either by itself (`/pair`, then `/health`) and sends each question to `POST /ask`, which runs Claude Code (`claude -p`, Sonnet, no tools) under your subscription.
 - Other brains, in order: an Anthropic API key pasted in the room (`claude-opus-5-5`, streamed, paid per use; kept in `yaver-claude-key`, shared with the project tutor), then Gemini with the free key.
 - The board is a page the AI writes, so it runs in a sandboxed frame (`sandbox="allow-scripts"`, no same-origin): it can't read the app, its keys or its storage; it can only send "ask this" and "pointing at that" messages. A board that throws an error is sent back once for a fix.
 - Code: `src/tutor/tutor.js` (the room), `src/tutor/brain.js` (prompt, JSON schema, edits), `src/assistant/claude.js` (key and model), `tutor.css`. Tests: `node tests/tutor.mjs` (a pretend Claude over the real streaming format) and `BRIDGE=<yaver>/bridge/yaver-bridge.mjs node tests/tutor-mac.mjs` (the real bridge with a pretend Claude Code).
+
+## Mac app
+
+**Yaver Mark II for Mac** (`mac/YaverMarkII.swift`): download [Yaver-Mark-II-Mac.zip](https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/Yaver-Mark-II-Mac.zip), double-click it, drag **Yaver Mark II** into Applications and open it (the first time: System Settings → Privacy & Security → **Open Anyway**).
+
+- It opens Yaver Mark II in its own Chrome window (`--app`), so the camera, voice and 3D work as in Chrome, and it always runs the latest web version.
+- While it's open it runs Claude for the Tutor room: a small local server on `127.0.0.1:8788` (`/pair` for Yaver's page only, `/health`, `/ask`, token-protected) that runs Claude Code (`claude -p`, no tools) on your Claude plan.
+- **Set up Claude** in the app opens a Terminal window that runs Anthropic's installer if Claude Code is missing (`curl -fsSL https://claude.ai/install.sh | bash`) and then `claude auth login`, which opens the browser to sign in. The app shows when Claude is ready.
+- Built with `swiftc` (no Xcode project) on a Mac build server by `.github/workflows/mac-app.yml`, which also smoke-tests the local server, and published to the `mac-latest` release from main. Log: `~/Library/Application Support/Yaver Mark II/app.log`.
 
 ## Talking to Yaver
 
