@@ -83,6 +83,22 @@ jobs:
           grep -q 'QUESTION: test' /tmp/fake-claude-stdin
           kill $PID || true
 
+      - name: Screenshot of the app window (to check the page renders inside the app)
+        continue-on-error: true
+        run: |
+          open "$RUNNER_TEMP/Yaver Mark II.app"
+          sleep 25
+          screencapture -x "$RUNNER_TEMP/app-window.png"
+          osascript -e 'tell application "System Events" to get name of every window of process "YaverMarkII"' || true
+          tail -5 ~/Library/Application\ Support/Yaver\ Mark\ II/app.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-window
+          path: ${{ runner.temp }}/app-window.png
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v4
         with:
           name: yaver-mark-ii-mac
