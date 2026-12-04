@@ -3,22 +3,22 @@
 // it is opened from Yaver's home screen. Hands (through the webcam) or the
 // mouse drive everything: pinch to press buttons and grab parts, move to
 // turn the view, both hands to zoom, and an open-hand swipe to change step.
-import { Stage } from "./stage.js?v=28";
-import { stepTweens, tweening } from "./anim.js?v=28";
-import { LessonContext } from "./course.js?v=28";
-import { ELECTRONICS } from "./lessons-electronics.js?v=28";
-import { ARDUINO } from "./lessons-arduino.js?v=28";
-import { ESP32 } from "./lessons-esp32.js?v=28";
-import { Simulator, buildRobot } from "./sim.js?v=28";
-import { HandInput } from "../handinput.js?v=28";
-import { projectLesson } from "./project.js?v=28";
-import { planProject, checkPlan, savedProjects, saveProject, deleteProject, saveClaudeKey } from "./planner.js?v=28";
-import { saveKey as saveGeminiKey } from "../assistant/keys.js?v=28";
-import { PIANO } from "./project-examples.js?v=28";
-import { KIT, kitPlan } from "./kit.js?v=28";
-import { isOn, onSwitch } from "../switches.js?v=28";
-import { MiniYaver } from "./miniyaver.js?v=28";
-import { miniPlan } from "./miniyaver-3d.js?v=28";
+import { Stage } from "./stage.js?v=29";
+import { stepTweens, tweening } from "./anim.js?v=29";
+import { LessonContext } from "./course.js?v=29";
+import { ELECTRONICS } from "./lessons-electronics.js?v=29";
+import { ARDUINO } from "./lessons-arduino.js?v=29";
+import { ESP32 } from "./lessons-esp32.js?v=29";
+import { Simulator, buildRobot } from "./sim.js?v=29";
+import { HandInput } from "../handinput.js?v=29";
+import { projectLesson } from "./project.js?v=29";
+import { planProject, checkPlan, savedProjects, saveProject, deleteProject, saveClaudeKey } from "./planner.js?v=29";
+import { saveKey as saveGeminiKey } from "../assistant/keys.js?v=29";
+import { PIANO } from "./project-examples.js?v=29";
+import { KIT, kitPlan } from "./kit.js?v=29";
+import { isOn, onSwitch } from "../switches.js?v=29";
+import { MiniYaver } from "./miniyaver.js?v=29";
+import { miniPlan } from "./miniyaver-3d.js?v=29";
 
 const VERSION = new URL(import.meta.url).searchParams.get("v") ?? "dev";
 export const MODULES = [ELECTRONICS, ARDUINO, ESP32];
