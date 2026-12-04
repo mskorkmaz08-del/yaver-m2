@@ -1,20 +1,27 @@
-// Yaver Mark II for the Mac: a small app that
-//  1. opens Yaver Mark II (the web app) in its own Chrome window, and
-//  2. runs Claude for it while it's open: Claude Code on this Mac, signed in to
-//     Mustafa's Claude plan, answers the Tutor room through a tiny local server
-//     at http://127.0.0.1:8788 (the same protocol as Mark One's bridge: /pair,
-//     /health, /ask). No Node, no Terminal commands, no API key.
-//  3. sets Claude Code up with one click: it opens a Terminal window that runs
-//     Anthropic's installer (if Claude Code is missing) and the sign-in.
+// Yaver Mark II for the Mac: the whole of Yaver Mark II inside one app, running
+// on this Mac with no website and no browser.
+//  1. Everything Mark II needs is inside the app (Contents/Resources/web, made
+//     by mac/bundle-web.sh): its pages and code, Three.js, MediaPipe and its
+//     hand and pose models. A local server at http://127.0.0.1:8788 hands them
+//     to the app's own window (a WKWebView), so the 3D Studio, the Academy, the
+//     Tutor and CaliCoach work offline.
+//  2. The same server runs Claude for the Tutor: Claude Code on this Mac, signed
+//     in to Mustafa's Claude plan (/pair, /health, /ask, as in Mark One's
+//     bridge). No Node, no Terminal commands, no API key.
+//  3. "Set up Claude" opens a Terminal window that runs Anthropic's installer
+//     (if Claude Code is missing) and the sign-in; nothing to type.
 //
 // Built on a Mac build server by .github/workflows/mac-app.yml (swiftc, no Xcode
 // project) and published to the "mac-latest" release.
 import AppKit
 import Network
+import WebKit
 
-let APP_URL = URL(string: "https://mskorkmaz08-del.github.io/yaver-m2/")!
 let PORT: UInt16 = 8788
-let ORIGINS = ["https://mskorkmaz08-del.github.io", "http://localhost:8765"]
+let APP_URL = URL(string: "http://127.0.0.1:\(PORT)/")!
+let ORIGINS = ["http://127.0.0.1:8788", "https://mskorkmaz08-del.github.io", "http://localhost:8765"]
+// The bundled web app.
+let WEB_ROOT: URL = Bundle.main.resourceURL!.appendingPathComponent("web", isDirectory: true).standardizedFileURL
 let MODELS = ["sonnet", "opus", "haiku"]
 let EFFORTS = ["low", "medium", "high"]
 
@@ -195,6 +202,7 @@ final class Server {
       guard localHost, let o = origin, ORIGINS.contains(o) else { return reply(c, 403, ["error": "Pairing works only from Yaver on this Mac."], origin: origin) }
       return reply(c, 200, ["url": "http://127.0.0.1:\(PORT)", "token": TOKEN], origin: origin)
     }
+    if req.method == "GET" && !["/health", "/ask"].contains(req.path) { return serveFile(c, req.path) }
     guard req.headers["authorization"] == "Bearer \(TOKEN)" else { return reply(c, 401, ["error": "Wrong token."], origin: origin) }
     if req.method == "GET" && req.path == "/health" { return reply(c, 200, ["ok": true, "name": "yaver-m2-app", "ask": true], origin: origin) }
     if req.method == "POST" && req.path == "/ask" {
@@ -203,6 +211,33 @@ final class Server {
       return reply(c, status, out, origin: origin)
     }
     reply(c, 404, ["error": "Not found"], origin: origin)
+  }
+
+  // The app's own files, from inside the app.
+  private func serveFile(_ c: NWConnection, _ rawPath: String) {
+    var path = rawPath.removingPercentEncoding ?? rawPath
+    if path.hasSuffix("/") { path += "index.html" }
+    let file = WEB_ROOT.appendingPathComponent(String(path.drop(while: { $0 == "/" }))).standardizedFileURL
+    var isDir: ObjCBool = false
+    guard file.path.hasPrefix(WEB_ROOT.path + "/"), FileManager.default.fileExists(atPath: file.path, isDirectory: &isDir) else {
+      return send(c, 404, "Not Found", ["Content-Type": "text/plain"], Data("Not found".utf8))
+    }
+    if isDir.boolValue { return send(c, 301, "Moved Permanently", ["Location": rawPath + "/"], Data()) }
+    guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return send(c, 500, "Error", [:], Data()) }
+    let types = ["html": "text/html; charset=utf-8", "js": "text/javascript", "mjs": "text/javascript", "cjs": "text/javascript",
+                 "css": "text/css", "json": "application/json", "webmanifest": "application/manifest+json", "wasm": "application/wasm",
+                 "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "ino": "text/plain; charset=utf-8", "md": "text/plain; charset=utf-8"]
+    let type = file.lastPathComponent.hasSuffix("+esm") ? "text/javascript" : types[file.pathExtension.lowercased()] ?? "application/octet-stream"
+    send(c, 200, "OK", ["Content-Type": type, "Cache-Control": "no-cache", "Access-Control-Allow-Origin": "*"], data)
+  }
+
+  private func send(_ c: NWConnection, _ status: Int, _ reason: String, _ headers: [String: String], _ body: Data) {
+    var head = "HTTP/1.1 \(status) \(reason)\r\n"
+    for (k, v) in headers { head += "\(k): \(v)\r\n" }
+    head += "Content-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+    var data = Data(head.utf8)
+    data.append(body)
+    c.send(content: data, completion: .contentProcessed { _ in c.cancel() })
   }
 
   private func reply(_ c: NWConnection, _ status: Int, _ obj: [String: Any]?, origin: String?) {
@@ -246,19 +281,6 @@ struct Request {
 
 // ---- Opening Yaver ---------------------------------------------------------------------------
 
-func openYaver() {
-  let chrome = ["/Applications/Google Chrome.app", "\(home.path)/Applications/Google Chrome.app"].first { FileManager.default.fileExists(atPath: $0) }
-  if let chrome = chrome {
-    // Its own window, like an app (the camera, voice and 3D all work as in Chrome).
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    p.arguments = ["-na", chrome, "--args", "--app=\(APP_URL.absoluteString)"]
-    try? p.run()
-  } else {
-    NSWorkspace.shared.open(APP_URL)
-  }
-}
-
 // One click: a Terminal window that installs Claude Code if it's missing and signs in.
 func setUpClaude() {
   let script = """
@@ -290,86 +312,168 @@ func setUpClaude() {
   NSWorkspace.shared.open(file)
 }
 
-// ---- The window ---------------------------------------------------------------------------
+// ---- The windows ---------------------------------------------------------------------------
+
+// The main window: Yaver Mark II itself.
+final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+  var window: NSWindow!
+  var web: WKWebView!
+  var onSetup: () -> Void = {}
+
+  func build() {
+    let config = WKWebViewConfiguration()
+    config.mediaTypesRequiringUserActionForPlayback = []
+    config.userContentController.add(self, name: "yaverMac")
+    // Tells the page it's inside the Mac app.
+    config.userContentController.addUserScript(WKUserScript(source: "window.yaverMacApp = { version: 2 };", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    web = WKWebView(frame: .zero, configuration: config)
+    web.uiDelegate = self
+    web.navigationDelegate = self
+    if #available(macOS 13.3, *) { web.isInspectable = true }
+    window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 840), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+    window.title = "Yaver Mark II"
+    window.isReleasedWhenClosed = false
+    window.collectionBehavior = [.fullScreenPrimary]
+    window.minSize = NSSize(width: 800, height: 560)
+    window.contentView = web
+    window.setFrameAutosaveName("YaverMain")
+    if !window.setFrameUsingName("YaverMain") { window.center() }
+  }
+
+  func load() { web.load(URLRequest(url: APP_URL)) }
+  func show() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+
+  // Camera and microphone: the page asks, macOS asks him once for the app.
+  @available(macOS 12.0, *)
+  func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+    decisionHandler(origin.host == "127.0.0.1" ? .grant : .deny)
+  }
+
+  // Links that open a new tab go to his browser.
+  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    if let url = action.request.url { NSWorkspace.shared.open(url) }
+    return nil
+  }
+
+  // Pages of the app stay in the app; anything else opens in his browser.
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    guard let url = action.request.url else { return decisionHandler(.allow) }
+    let ours = url.host == "127.0.0.1" || ["about", "blob", "data"].contains(url.scheme ?? "")
+    if ours || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
+    NSWorkspace.shared.open(url)
+    decisionHandler(.cancel)
+  }
+
+  func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    let a = NSAlert(); a.messageText = message; a.runModal(); completionHandler()
+  }
+
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    if (message.body as? String) == "setupClaude" { onSetup() }
+  }
+}
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   let server = Server()
-  var window: NSWindow!
+  let yaver = YaverWindow()
+  var setupWindow: NSWindow!
   let status = NSTextField(labelWithString: "Checking Claude…")
   let serverLine = NSTextField(labelWithString: "")
   let setupButton = NSButton(title: "Set up Claude", target: nil, action: nil)
   var state: ClaudeState? = nil
   var poll: Timer?
+  var loaded = false
 
   func applicationDidFinishLaunching(_ note: Notification) {
     buildMenu()
-    buildWindow()
-    server.onChange = { [weak self] in self?.refreshServer() }
+    yaver.build()
+    yaver.onSetup = { [weak self] in self?.showSetup(); self?.setupClicked() }
+    buildSetupWindow()
+    server.onChange = { [weak self] in
+      guard let self = self else { return }
+      self.refreshServer()
+      if self.server.running && !self.loaded { self.loaded = true; self.yaver.load() }
+    }
     server.start()
+    yaver.show()
     refresh()
-    openYaver()
   }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-    window.makeKeyAndOrderFront(nil)
+    if !hasVisibleWindows { yaver.show() }
     return true
   }
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+  // Closing the window quits: Yaver and its Claude helper stop together.
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
   func applicationDidBecomeActive(_ note: Notification) { refresh() }
 
   func buildMenu() {
     let main = NSMenu()
-    let appItem = NSMenuItem()
-    main.addItem(appItem)
-    let appMenu = NSMenu()
-    appMenu.addItem(withTitle: "Open Yaver", action: #selector(openClicked), keyEquivalent: "o")
-    appMenu.addItem(.separator())
-    appMenu.addItem(withTitle: "Hide Yaver Mark II", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-    appMenu.addItem(withTitle: "Quit Yaver Mark II", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-    appItem.submenu = appMenu
-    let windowItem = NSMenuItem()
-    main.addItem(windowItem)
-    let windowMenu = NSMenu(title: "Window")
-    windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-    windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-    windowItem.submenu = windowMenu
+    func menu(_ title: String, _ items: [NSMenuItem]) {
+      let item = NSMenuItem(); let m = NSMenu(title: title)
+      items.forEach { m.addItem($0) }
+      item.submenu = m; main.addItem(item)
+    }
+    func item(_ title: String, _ action: Selector, _ key: String, _ mods: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem {
+      let i = NSMenuItem(title: title, action: action, keyEquivalent: key); i.keyEquivalentModifierMask = mods; i.target = target; return i
+    }
+    menu("Yaver Mark II", [
+      item("Claude Setup…", #selector(showSetupClicked), ",", target: self),
+      .separator(),
+      item("Hide Yaver Mark II", #selector(NSApplication.hide(_:)), "h"),
+      item("Quit Yaver Mark II", #selector(NSApplication.terminate(_:)), "q"),
+    ])
+    // Without these, Cmd+C / Cmd+V don't work in the page's text boxes.
+    menu("Edit", [
+      item("Undo", Selector(("undo:")), "z"),
+      item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+      .separator(),
+      item("Cut", #selector(NSText.cut(_:)), "x"),
+      item("Copy", #selector(NSText.copy(_:)), "c"),
+      item("Paste", #selector(NSText.paste(_:)), "v"),
+      item("Select All", #selector(NSText.selectAll(_:)), "a"),
+    ])
+    menu("View", [
+      item("Reload", #selector(reloadClicked), "r", target: self),
+      item("Home", #selector(homeClicked), "1", target: self),
+      .separator(),
+      item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+    ])
+    menu("Window", [
+      item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+      item("Close", #selector(NSWindow.performClose(_:)), "w"),
+    ])
     NSApp.mainMenu = main
   }
 
-  func buildWindow() {
-    window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-    window.title = "Yaver Mark II"
-    window.isReleasedWhenClosed = false
-    window.center()
-
-    let title = NSTextField(labelWithString: "YAVER MARK II")
-    title.font = .systemFont(ofSize: 22, weight: .bold)
-    title.textColor = NSColor(red: 0.30, green: 0.79, blue: 1.0, alpha: 1)
-    let intro = NSTextField(wrappingLabelWithString: "Keep this app open while you use Yaver: it lets the Tutor use Claude on this Mac, on your Claude plan.")
+  // The small Claude window: is Claude ready, and one click to set it up.
+  func buildSetupWindow() {
+    setupWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 250), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    setupWindow.title = "Claude for Yaver"
+    setupWindow.isReleasedWhenClosed = false
+    let title = NSTextField(labelWithString: "Claude for Yaver")
+    title.font = .systemFont(ofSize: 18, weight: .bold)
+    let intro = NSTextField(wrappingLabelWithString: "The Tutor uses Claude Code on this Mac, on your Claude plan. It runs inside this app: no Terminal commands, no API key.")
     intro.textColor = .secondaryLabelColor
-    let open = NSButton(title: "Open Yaver", target: self, action: #selector(openClicked))
-    open.bezelStyle = .rounded
-    open.keyEquivalent = "\r"
-    open.controlSize = .large
     status.font = .systemFont(ofSize: 13, weight: .medium)
     status.lineBreakMode = .byWordWrapping
-    status.maximumNumberOfLines = 3
-    status.preferredMaxLayoutWidth = 380
+    status.maximumNumberOfLines = 4
+    status.preferredMaxLayoutWidth = 388
     setupButton.target = self
     setupButton.action = #selector(setupClicked)
     setupButton.bezelStyle = .rounded
+    setupButton.keyEquivalent = "\r"
     let check = NSButton(title: "Check again", target: self, action: #selector(checkClicked))
     check.bezelStyle = .rounded
     serverLine.textColor = .tertiaryLabelColor
     serverLine.font = .systemFont(ofSize: 11)
-
     let buttons = NSStackView(views: [setupButton, check])
     buttons.spacing = 8
-    let stack = NSStackView(views: [title, intro, open, status, buttons, serverLine])
+    let stack = NSStackView(views: [title, intro, status, buttons, serverLine])
     stack.orientation = .vertical
     stack.alignment = .leading
-    stack.spacing = 14
-    stack.edgeInsets = NSEdgeInsets(top: 22, left: 26, bottom: 22, right: 26)
+    stack.spacing = 12
+    stack.edgeInsets = NSEdgeInsets(top: 20, left: 26, bottom: 20, right: 26)
     stack.translatesAutoresizingMaskIntoConstraints = false
     let content = NSView()
     content.addSubview(stack)
@@ -380,13 +484,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor),
       intro.widthAnchor.constraint(equalToConstant: 388),
     ])
-    window.contentView = content
-    window.makeKeyAndOrderFront(nil)
-    NSApp.activate(ignoringOtherApps: true)
+    setupWindow.contentView = content
+    setupWindow.center()
   }
 
+  func showSetup() { setupWindow.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+
   func refreshServer() {
-    serverLine.stringValue = server.running ? "Claude helper running on this Mac (port \(PORT))." : "The Claude helper couldn't start. Quit and open the app again."
+    serverLine.stringValue = server.running ? "Running inside the app on this Mac (port \(PORT))." : "The app's local server couldn't start. Quit Yaver Mark II and open it again."
   }
 
   func refresh() {
@@ -397,6 +502,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func show(_ s: ClaudeState) {
+    let first = state == nil
     state = s
     // While he's setting up, keep the "follow the Terminal window" line.
     if poll != nil && s != .ready { refreshServer(); return }
@@ -404,18 +510,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     case .ready:
       status.stringValue = "✅ Claude is ready. The Tutor uses it on your Claude plan."
       setupButton.isHidden = true
-      poll?.invalidate(); poll = nil
+      if poll != nil { poll?.invalidate(); poll = nil; yaver.web.evaluateJavaScript("window.dispatchEvent(new Event('yaver-claude-ready'))") }
     case .missing:
-      status.stringValue = "Claude Code isn't on this Mac yet. Click Set up Claude: a Terminal window installs it and opens your browser to sign in. You don't type anything."
+      status.stringValue = "Claude Code isn't on this Mac yet. Click Set up Claude: a Terminal window installs it and your browser opens to sign in. You don't type anything."
       setupButton.isHidden = false
     case .signedOut:
       status.stringValue = "Claude Code is installed but not signed in. Click Set up Claude and sign in with your Claude account in the browser."
       setupButton.isHidden = false
     }
     refreshServer()
+    // The first time Claude isn't ready, show the setup window next to Yaver.
+    if first && s != .ready { showSetup() }
   }
 
-  @objc func openClicked() { openYaver() }
+  @objc func showSetupClicked() { showSetup(); refresh() }
+  @objc func reloadClicked() { yaver.web.reload() }
+  @objc func homeClicked() { yaver.load() }
   @objc func checkClicked() { status.stringValue = "Checking Claude…"; refresh() }
   @objc func setupClicked() {
     setUpClaude()

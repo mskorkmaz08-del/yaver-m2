@@ -1,14 +1,12 @@
-# Builds the Yaver Mark II Mac app (mac/YaverMarkII.swift, compiled with swiftc,
-# no Xcode project) on a Mac build server and, from main, publishes
+# Builds the Yaver Mark II Mac app on a Mac build server: mac/YaverMarkII.swift
+# compiled with swiftc (no Xcode project), with all of Mark II and its libraries
+# and models inside (mac/bundle-web.sh). From main it publishes
 # "Yaver-Mark-II-Mac.zip" to the "mac-latest" release.
 name: Mac app
 
+# Every push: the app carries the web app inside, so any change to it means a new app.
 on:
   push:
-    paths:
-      - 'mac/**'
-      - 'icons/yaver2c-512.png'
-      - '.github/workflows/mac-app.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,6 +17,9 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Build (Apple silicon and Intel)
         run: |
@@ -33,6 +34,7 @@ jobs:
           lipo -create "$OUT/YaverMarkII-arm64" "$OUT/YaverMarkII-x86_64" -output "$APP/Contents/MacOS/YaverMarkII"
           lipo -info "$APP/Contents/MacOS/YaverMarkII"
           sed "s/__BUILD__/${{ github.run_number }}/" mac/Info.plist > "$APP/Contents/Info.plist"
+          mac/bundle-web.sh "$APP/Contents/Resources/web"
           plutil -lint "$APP/Contents/Info.plist"
           ICONSET="$RUNNER_TEMP/AppIcon.iconset"; mkdir -p "$ICONSET"
           for s in 16 32 128 256 512; do
@@ -58,6 +60,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://evil.example' http://127.0.0.1:8788/pair)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8788/health)" = 401
           curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8788/health | grep -q '"ask":true'
+          # The app's own files, from inside the app.
+          curl -s http://127.0.0.1:8788/ | grep -q 'YAVER <span>MARK II'
+          curl -s http://127.0.0.1:8788/ | grep -q 'http://127.0.0.1:8788/vendor/npm/three@0.160.0/build/three.module.js'
+          test "$(curl -s -o /dev/null -w '%{content_type}' http://127.0.0.1:8788/vendor/npm/three@0.160.0/build/three.module.js)" = text/javascript
+          test "$(curl -s -o /dev/null -w '%{content_type}' 'http://127.0.0.1:8788/vendor/npm/@anthropic-ai/sdk@1.17.0/+esm')" = text/javascript
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8788/vendor/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8788/gym/)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8788/../../Info.plist')" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://127.0.0.1:8788' http://127.0.0.1:8788/pair)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://mskorkmaz08-del.github.io' -H 'Access-Control-Request-Private-Network: true' http://127.0.0.1:8788/ask)" = 204
           # /ask runs a pretend Claude Code placed where the app looks for it.
           mkdir -p ~/.local/bin
