@@ -5,7 +5,7 @@
 // section by section; each note lights up the lines it talks about. Plain
 // HTML and SVG, no 3D, so every pin is readable.
 
-import { chartHTML, specHTML } from "./miniyaver-chart.js?v=30";
+import { chartHTML, specHTML } from "./miniyaver-chart.js?v=31";
 
 const SKETCH_URL = new URL("../../mini-yaver/MiniYaver/MiniYaver.ino", import.meta.url).href;
 const BRAIN_URL = new URL("../../mini-yaver/app.js", import.meta.url).href;

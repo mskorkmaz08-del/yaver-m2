@@ -8,8 +8,8 @@
 // The board is a page the AI writes. It runs in a sandboxed frame with no
 // access to this app, its keys or its storage; it can only send two kinds of
 // message back: "ask this" and "he's pointing at that".
-import { askTutor, applyEdits, earlySay, tutorBrain, macBridge, BRIDGE_CMD } from "./brain.js?v=30";
-import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=30";
+import { askTutor, applyEdits, earlySay, tutorBrain, macBridge, BRIDGE_CMD, MAC_APP_URL } from "./brain.js?v=31";
+import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=31";
 
 const STORE = "yaver-tutor";
 const KEEP = 14; // questions (with their boards) kept in a lesson
@@ -93,15 +93,20 @@ function build() {
         <button class="tu-brain" type="button" title="Which AI is teaching"></button>
       </div>
       <form class="tu-key" hidden>
-        <p><b>Use Claude with your Claude plan</b> (Pro is enough, nothing extra to pay). Once, on this Mac:</p>
+        <p><b>Use Claude with your Claude plan</b> (Pro is enough, nothing extra to pay), through the <b>Yaver Mark II app</b> for the Mac. Once:</p>
         <ol>
-          <li>Open <b>Terminal</b>, type <code>claude</code> and press Return, type <code>/login</code> and sign in with your Claude account, then <code>/exit</code>. (No Claude Code yet? <a href="https://claude.com/claude-code" target="_blank" rel="noopener">Get it here</a>.)</li>
-          <li>Paste this line into Terminal and press Return: <code class="tu-cmd"></code><button type="button" class="tu-copy">Copy the line</button></li>
-          <li>Come back here and click <b>Check again</b>.</li>
+          <li><a class="tu-download" href="" download>Download the Mac app</a>, double-click the file in Downloads, and drag <b>Yaver Mark II</b> into <b>Applications</b>.</li>
+          <li>Open it. The first time, macOS says it can't check the app: open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</li>
+          <li>In the app, click <b>Set up Claude</b> if it asks: a Terminal window installs Claude Code and your browser opens to sign in. You don't type anything.</li>
+          <li>From then on, open Yaver from the app. Come back here and click <b>Check again</b>.</li>
         </ol>
         <p class="tu-mac-note"></p>
         <div class="tu-key-actions"><button type="button" class="tu-check">Check again</button><button type="button" class="tu-link tu-key-close">Close</button></div>
         <details class="tu-api">
+          <summary>Or Mark One's Yaver bridge (Terminal)</summary>
+          <p>With Claude Code signed in, paste this line into Terminal: <code class="tu-cmd"></code><button type="button" class="tu-copy">Copy the line</button></p>
+        </details>
+        <details class="tu-api tu-api-key">
           <summary>Or use an Anthropic API key (paid per use)</summary>
           <p>Paste a key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>; it stays in this browser and only goes to Anthropic. A board costs a few cents.</p>
           <div class="tu-key-row"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"><button type="submit">Save</button></div>
@@ -156,6 +161,7 @@ function build() {
   el.fresh.addEventListener("click", () => newLesson());
   el.brain.addEventListener("click", () => { el.key.hidden = !el.key.hidden; showKey(); });
   $(".tu-cmd").textContent = BRIDGE_CMD;
+  $(".tu-download").href = MAC_APP_URL;
   $(".tu-copy").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(BRIDGE_CMD); e.target.textContent = "Copied. Now paste it into Terminal"; }
     catch { e.target.textContent = "Select the line above and press Cmd+C"; }
@@ -257,8 +263,8 @@ async function checkMac(quiet = false) {
   const state = await macBridge(true);
   lastMac = state;
   el.macNote.textContent = state === "ready" ? "Connected: Claude on your Mac is your tutor now."
-    : state === "old" ? "Found the bridge, but it's an older version. Paste the line into Terminal once more to update it, then Check again."
-    : quiet ? "" : "Not found yet. Did the line finish in Terminal? If it said \"node: command not found\", install Node from nodejs.org first, then paste the line again.";
+    : state === "old" ? "Found Mark One's bridge, but it's an older version. Open the Yaver Mark II app instead (or paste the Terminal line once more), then Check again."
+    : quiet ? "" : "Not found yet. Is the Yaver Mark II app open? Open it from Applications, then Check again.";
   showBrain();
   if (state === "ready") {
     setTimeout(() => { if (macState() === "ready") el.key.hidden = true; }, 1500);
