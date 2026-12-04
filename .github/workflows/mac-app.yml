@@ -61,12 +61,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://mskorkmaz08-del.github.io' -H 'Access-Control-Request-Private-Network: true' http://127.0.0.1:8788/ask)" = 204
           # /ask runs a pretend Claude Code placed where the app looks for it.
           mkdir -p ~/.local/bin
-          printf '%s\n' '#!/bin/bash' 'cat >/dev/null' 'echo "{\"type\":\"result\",\"is_error\":false,\"structured_output\":{\"say\":\"hi\",\"args\":\"$*\"}}"' > ~/.local/bin/claude
+          printf '%s\n' '#!/bin/bash' 'cat > /tmp/fake-claude-stdin' 'echo "$*" > /tmp/fake-claude-args' 'echo "{\"type\":\"result\",\"is_error\":false,\"structured_output\":{\"say\":\"hi\"}}"' > ~/.local/bin/claude
           chmod +x ~/.local/bin/claude
           ANS=$(curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"prompt":"QUESTION: test","schema":{"type":"object"},"model":"sonnet","effort":"medium","system":"You are a test"}' http://127.0.0.1:8788/ask)
           echo "ask: $ANS"
           echo "$ANS" | grep -q '"say":"hi"'
-          echo "$ANS" | grep -q -- '--model sonnet --effort medium'
+          cat /tmp/fake-claude-args
+          grep -q -- '--model sonnet --effort medium' /tmp/fake-claude-args
+          grep -q -- '--tools  --strict-mcp-config' /tmp/fake-claude-args
+          grep -q 'QUESTION: test' /tmp/fake-claude-stdin
           kill $PID || true
 
       - uses: actions/upload-artifact@v4
