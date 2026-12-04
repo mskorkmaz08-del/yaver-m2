@@ -90,7 +90,8 @@ jobs:
           sleep 25
           screencapture -x "$RUNNER_TEMP/app-window.png"
           osascript -e 'tell application "System Events" to get name of every window of process "YaverMarkII"' || true
-          tail -5 ~/Library/Application\ Support/Yaver\ Mark\ II/app.log || true
+          cat ~/Library/Application\ Support/Yaver\ Mark\ II/app.log || true
+          grep -q "page: Yaver Mark II ; home ; true ; $" ~/Library/Application\ Support/Yaver\ Mark\ II/app.log && echo "PAGE OK" || echo "PAGE NOT OK"
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -325,7 +325,7 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
     config.mediaTypesRequiringUserActionForPlayback = []
     config.userContentController.add(self, name: "yaverMac")
     // Tells the page it's inside the Mac app.
-    config.userContentController.addUserScript(WKUserScript(source: "window.yaverMacApp = { version: 2 };", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    config.userContentController.addUserScript(WKUserScript(source: "window.yaverMacApp = { version: 2 }; window.__yaverErrors = []; addEventListener('error', function (e) { __yaverErrors.push(String(e.message)); }); addEventListener('unhandledrejection', function (e) { __yaverErrors.push(String(e.reason && e.reason.message || e.reason)); });", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     web = WKWebView(frame: .zero, configuration: config)
     web.uiDelegate = self
     web.navigationDelegate = self
@@ -362,6 +362,15 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
     if ours || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
     NSWorkspace.shared.open(url)
     decisionHandler(.cancel)
+  }
+
+  // A line in the log once the page is up (for checking the app on the build server).
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+      webView.evaluateJavaScript("[document.title, document.body.dataset.view, String(window.studioStarted), (window.__yaverErrors || []).join(' | ')].join(' ; ')") { out, err in
+        log("page: \(out ?? err.map { String(describing: $0) } ?? "?")")
+      }
+    }
   }
 
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
