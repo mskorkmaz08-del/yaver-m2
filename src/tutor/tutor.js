@@ -8,10 +8,12 @@
 // The board is a page the AI writes. It runs in a sandboxed frame with no
 // access to this app, its keys or its storage; it can only send two kinds of
 // message back: "ask this" and "he's pointing at that".
-import { askTutor, applyEdits, earlySay, tutorBrain, macBridge, BRIDGE_CMD, MAC_APP_URL } from "./brain.js?v=31";
-import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=31";
+import { askTutor, applyEdits, earlySay, tutorBrain, macBridge, BRIDGE_CMD, MAC_APP_URL } from "./brain.js?v=32";
+import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=32";
 
 const STORE = "yaver-tutor";
+// Running inside the Yaver Mark II Mac app (mac/YaverMarkII.swift)?
+const inApp = Boolean(window.yaverMacApp && window.webkit?.messageHandlers?.yaverMac);
 const KEEP = 14; // questions (with their boards) kept in a lesson
 
 // Where to start when the board is empty: robotics first, anything goes.
@@ -93,6 +95,13 @@ function build() {
         <button class="tu-brain" type="button" title="Which AI is teaching"></button>
       </div>
       <form class="tu-key" hidden>
+        <div class="tu-inapp" hidden>
+          <p><b>Use Claude with your Claude plan</b> (Pro is enough, nothing extra to pay). Claude runs inside this app.</p>
+          <p>Click <b>Set up Claude</b>: a Terminal window installs Claude Code if it's missing, and your browser opens to sign in. You don't type anything.</p>
+          <div class="tu-key-actions"><button type="button" class="tu-setup-app">Set up Claude</button><button type="button" class="tu-check">Check again</button><button type="button" class="tu-link tu-key-close">Close</button></div>
+          <p class="tu-mac-note"></p>
+        </div>
+        <div class="tu-web">
         <p><b>Use Claude with your Claude plan</b> (Pro is enough, nothing extra to pay), through the <b>Yaver Mark II app</b> for the Mac. Once:</p>
         <ol>
           <li><a class="tu-download" href="" download>Download the Mac app</a>, double-click the file in Downloads, and drag <b>Yaver Mark II</b> into <b>Applications</b>.</li>
@@ -106,6 +115,7 @@ function build() {
           <summary>Or Mark One's Yaver bridge (Terminal)</summary>
           <p>With Claude Code signed in, paste this line into Terminal: <code class="tu-cmd"></code><button type="button" class="tu-copy">Copy the line</button></p>
         </details>
+        </div>
         <details class="tu-api tu-api-key">
           <summary>Or use an Anthropic API key (paid per use)</summary>
           <p>Paste a key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>; it stays in this browser and only goes to Anthropic. A board costs a few cents.</p>
@@ -143,7 +153,8 @@ function build() {
     root, frame: $(".tu-frame"), empty: $(".tu-empty"), starters: $(".tu-starters"),
     title: $(".tu-title"), say: $(".tu-say"), status: $(".tu-status"), statusText: $(".tu-status-text"),
     chips: $(".tu-chips"), trail: $(".tu-trail"), focus: $(".tu-focus"), focusName: $(".tu-focus b"),
-    ask: $(".tu-ask"), input: $(".tu-ask input"), brain: $(".tu-brain"), key: $(".tu-key"), keyNote: $(".tu-key-note"), macNote: $(".tu-mac-note"),
+    ask: $(".tu-ask"), input: $(".tu-ask input"), brain: $(".tu-brain"), key: $(".tu-key"), keyNote: $(".tu-key-note"),
+    macNote: inApp ? $(".tu-inapp .tu-mac-note") : $(".tu-web .tu-mac-note"),
     undo: $(".tu-undo"), fresh: $(".tu-new"),
   };
   for (const q of STARTERS) el.starters.append(chip(q));
@@ -166,8 +177,16 @@ function build() {
     try { await navigator.clipboard.writeText(BRIDGE_CMD); e.target.textContent = "Copied. Now paste it into Terminal"; }
     catch { e.target.textContent = "Select the line above and press Cmd+C"; }
   });
-  $(".tu-check").addEventListener("click", () => checkMac());
-  $(".tu-key-close").addEventListener("click", () => { el.key.hidden = true; });
+  root.querySelectorAll(".tu-check").forEach((b) => b.addEventListener("click", () => checkMac()));
+  root.querySelectorAll(".tu-key-close").forEach((b) => b.addEventListener("click", () => { el.key.hidden = true; }));
+  // Inside the Mac app: Claude runs in the app, set up with one click.
+  $(".tu-inapp").hidden = !inApp;
+  $(".tu-web").hidden = inApp;
+  $(".tu-setup-app").addEventListener("click", () => {
+    window.webkit?.messageHandlers?.yaverMac?.postMessage("setupClaude");
+    el.macNote.textContent = "Follow the Terminal window and the browser, then come back here.";
+  });
+  window.addEventListener("yaver-claude-ready", () => checkMac());
   $(".tu-key-forget").addEventListener("click", () => { forgetClaudeKey(); showKey(); showBrain(); });
   el.key.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -264,7 +283,7 @@ async function checkMac(quiet = false) {
   lastMac = state;
   el.macNote.textContent = state === "ready" ? "Connected: Claude on your Mac is your tutor now."
     : state === "old" ? "Found Mark One's bridge, but it's an older version. Open the Yaver Mark II app instead (or paste the Terminal line once more), then Check again."
-    : quiet ? "" : "Not found yet. Is the Yaver Mark II app open? Open it from Applications, then Check again.";
+    : quiet ? "" : inApp ? "Claude isn't ready yet. Click Set up Claude and sign in, then Check again." : "Not found yet. Is the Yaver Mark II app open? Open it from Applications, then Check again.";
   showBrain();
   if (state === "ready") {
     setTimeout(() => { if (macState() === "ready") el.key.hidden = true; }, 1500);

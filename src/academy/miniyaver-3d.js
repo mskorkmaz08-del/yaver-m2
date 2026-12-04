@@ -3,7 +3,7 @@
 // button, RGB light). Every wire end carries the name of the pin it goes to ("D12",
 // "LCD RS"), so nothing is only "left" or "right". Played by the project
 // player (project.js).
-import { KINDS } from "./project-parts.js?v=31";
+import { KINDS } from "./project-parts.js?v=32";
 
 // parts: [id, type, label, value, why, tag]. The tag is the short name on
 // the pin labels.

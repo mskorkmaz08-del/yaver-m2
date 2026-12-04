@@ -8,11 +8,15 @@
   <key>CFBundleExecutable</key><string>YaverMarkII</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
   <key>CFBundleVersion</key><string>__BUILD__</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCameraUsageDescription</key><string>Yaver watches your hands to control the 3D Studio and the Academy, and your form in CaliCoach. Video stays on this Mac.</string>
+  <key>NSMicrophoneUsageDescription</key><string>So you can talk to Yaver.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>So Yaver can hear what you say.</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSHumanReadableCopyright</key><string>Yaver Mark II</string>
 </dict>
 </plist>

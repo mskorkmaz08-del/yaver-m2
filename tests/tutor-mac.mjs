@@ -79,8 +79,8 @@ try {
   check(/Connect Claude/.test(await page.locator(".tu-brain").textContent()), "the brain label asks to connect Claude");
 
   await startBridge();
-  await page.click(".tu-check");
-  await page.waitForFunction(() => /Connected/.test(document.querySelector(".tu-mac-note").textContent), null, { timeout: 8000 });
+  await page.click(".tu-web .tu-check");
+  await page.waitForFunction(() => /Connected/.test(document.querySelector(".tu-web .tu-mac-note").textContent), null, { timeout: 8000 });
   check((await page.locator(".tu-brain").textContent()) === "Claude · your Mac", "Check again finds Claude on the Mac");
 
   queue({ say: "Here is a servo, sir.", title: "Inside a servo", suggestions: ["What does the potentiometer do?", "How strong is a DS3225?", "How would my arm use this?"], edits: [], html: "<!doctype html><html><head></head><body><div id=gear style=\"width:100px\">gear</div></body></html>" });

@@ -70,12 +70,12 @@ Click **Tutor** on the home screen, or just ask Yaver something to learn: "show 
 
 ## Mac app
 
-**Yaver Mark II for Mac** (`mac/YaverMarkII.swift`): download [Yaver-Mark-II-Mac.zip](https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/Yaver-Mark-II-Mac.zip), double-click it, drag **Yaver Mark II** into Applications and open it (the first time: System Settings → Privacy & Security → **Open Anyway**).
+**Yaver Mark II for Mac** is the whole of Mark II as a local app: download [Yaver-Mark-II-Mac.zip](https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/Yaver-Mark-II-Mac.zip), double-click it, drag **Yaver Mark II** into Applications and open it (the first time: System Settings → Privacy & Security → **Open Anyway**).
 
-- It opens Yaver Mark II in its own Chrome window (`--app`), so the camera, voice and 3D work as in Chrome, and it always runs the latest web version.
-- While it's open it runs Claude for the Tutor room: a small local server on `127.0.0.1:8788` (`/pair` for Yaver's page only, `/health`, `/ask`, token-protected) that runs Claude Code (`claude -p`, no tools) on your Claude plan.
-- **Set up Claude** in the app opens a Terminal window that runs Anthropic's installer if Claude Code is missing (`curl -fsSL https://claude.ai/install.sh | bash`) and then `claude auth login`, which opens the browser to sign in. The app shows when Claude is ready.
-- Built with `swiftc` (no Xcode project) on a Mac build server by `.github/workflows/mac-app.yml`, which also smoke-tests the local server, and published to the `mac-latest` release from main. Log: `~/Library/Application Support/Yaver Mark II/app.log`.
+- **Everything is inside the app** (`Contents/Resources/web`, made by `mac/bundle-web.sh`): Mark II's pages and code, Three.js, MediaPipe with its wasm and the hand and pose models, and the Anthropic SDK. Their web addresses are rewritten to the app's own local server, so the 3D Studio, the Academy, the Tutor and CaliCoach run offline, in the app's own window (a WKWebView, `mac/YaverMarkII.swift`), with no browser and no website. The internet is only needed for the AI services (Gemini, the Anthropic API) and the optional in-browser voice and local model, which download their models on first use.
+- **Claude runs inside the app**: the same local server (`127.0.0.1:8788`: `/pair` for the app's page only, `/health`, `/ask`, token-protected) runs Claude Code (`claude -p`, no tools) on your Claude plan for the Tutor. **Set up Claude** (in the app's Claude window, or the Tutor's own button) opens a Terminal window that runs Anthropic's installer if Claude Code is missing (`curl -fsSL https://claude.ai/install.sh | bash`) and `claude auth login`, which opens the browser to sign in. The app watches and says when Claude is ready.
+- The app's data (keys, lessons, the Studio scene) is its own, separate from Chrome's: paste the free Gemini key once in the app too.
+- Built with `swiftc` (no Xcode project) on a Mac build server by `.github/workflows/mac-app.yml` on every push. It smoke-tests the local server (files, types, the path check, `/pair`, `/ask` with a pretend Claude Code), opens the app and checks that Yaver's home screen loads in its window without errors, and from main publishes to the `mac-latest` release. Log: `~/Library/Application Support/Yaver Mark II/app.log`.
 
 ## Talking to Yaver
 
