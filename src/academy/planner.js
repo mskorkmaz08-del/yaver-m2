@@ -3,13 +3,12 @@
 // shows in 3D. It asks Google Gemini with the free key Yaver already has, or
 // Claude when an Anthropic API key has been added. Both keys stay in this
 // browser and go only to Google or Anthropic.
-import { geminiSettings } from "../assistant/keys.js?v=28";
-import { pickChatModel } from "../assistant/gemini.js?v=28";
-import { KINDS } from "./project-parts.js?v=28";
+import { geminiSettings } from "../assistant/keys.js?v=29";
+import { pickChatModel } from "../assistant/gemini.js?v=29";
+import { KINDS } from "./project-parts.js?v=29";
+import { claudeKey, saveClaudeKey, forgetClaudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=29";
 
-const CLAUDE_STORE = "yaver-claude-key";
-const CLAUDE_MODEL = "claude-opus-5-5";
-const CLAUDE_SDK = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.7.0/+esm";
+export { claudeKey, saveClaudeKey, forgetClaudeKey };
 
 export const WIRE_COLORS = ["red", "black", "orange", "yellow", "green", "blue", "purple", "white", "grey", "brown"];
 const TYPES = Object.keys(KINDS);
@@ -17,18 +16,6 @@ const TYPES = Object.keys(KINDS);
 export const UNO_PINS = [...Array.from({ length: 14 }, (_, i) => `D${i}`), ...Array.from({ length: 6 }, (_, i) => `A${i}`), "5V", "3V3", "GND", "VIN"];
 export const ESP32_GPIO = [0, 2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];
 export const ESP32_PINS = [...ESP32_GPIO.map((n) => `IO${n}`), "3V3", "5V", "GND"];
-
-// ---- Keys --------------------------------------------------------------------
-
-export function claudeKey() {
-  try { return (localStorage.getItem(CLAUDE_STORE) || "").trim(); } catch { return ""; }
-}
-export function saveClaudeKey(key) {
-  key = key.trim();
-  if (!/^sk-ant-/.test(key)) throw new Error("That doesn't look like an Anthropic key (they start with sk-ant-).");
-  localStorage.setItem(CLAUDE_STORE, key);
-}
-export function forgetClaudeKey() { try { localStorage.removeItem(CLAUDE_STORE); } catch {} }
 
 // Which brain will plan: "claude", "gemini" or null (no key yet).
 export async function plannerBrain() {

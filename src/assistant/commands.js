@@ -61,15 +61,27 @@ export function projectRequest(raw) {
   return m[1].replace(/[.?!]+$/, "").trim() || null;
 }
 
+// "Show me how a servo works", "explain gears", "how does a robot see?":
+// something to learn, for the Tutor room. Returns the question, or null.
+const APP_WORDS = /\b(studio|editor|academy|course|lessons?|simulator|gym|calicoach|workout|gestures|hand controls|help|home screen|tutor|scene)\b/;
+export function tutorRequest(raw) {
+  const text = raw.toLowerCase().trim().replace(/^(hey |ok |okay )?(yaver|yawer)[,!.]?\s*/, "");
+  if (APP_WORDS.test(text)) return null;
+  const m = /^(?:can you |could you |please )*(show me|draw|visuali[sz]e|illustrate|diagram|sketch|explain|teach me about|tell me about|how (?:does|do|did) (?!you\b|i\b)|what(?:'s| is) inside|what does .+ look like|why (?:does|do) (?!you\b))/.exec(text);
+  if (!m) return null;
+  return raw.trim().replace(/^(hey |ok |okay )?(yaver|yawer)[,!.]?\s*/i, "").replace(/[.!]+$/, "") || null;
+}
+
 // Opening and leaving the 3D studio.
 export function navCommand(raw) {
   const text = raw.toLowerCase();
+  if (/\b(open|start|launch|enter|show|go to|take me to|switch to|begin)\b.*\b(tutor|tutor room|classroom|whiteboard)\b/.test(text)) return "tutor";
   // The Robotics Academy first, so "the robotics lab" isn't taken for the studio.
   if (/\b(open|start|launch|show|go to|take me to|switch to|run|begin)\b.*\b(simulator|robot builder)\b|\blet'?s build (a|my|the|our) robot\b/.test(text)) return "sim";
   if (/\b(open|start|launch|enter|show|go to|take me to|switch to|begin|continue)\b.*\b(academy|course|lessons?|robotics|tutorials?|arduino|esp32|electronics)\b|\bteach me\b/.test(text)) return "academy";
   if (/\b(open|start|launch|enter|show|go to|take me to|switch to)\b.*\b(gym|calicoach|cali coach|coach|workout|training|calisthenics)\b|\blet'?s (train|work out|workout)\b/.test(text)) return "gym";
   if (/\b(open|start|launch|enter|show|go to|take me to|switch to)\b.*\b(studio|editor|3d|workshop|lab)\b|\blet'?s (build|create|make something)\b/.test(text)) return "studio";
-  if (/\b(close|exit|leave|quit)\b.*\b(studio|editor|3d|academy|course|simulator)\b|\b(go|come) (back|home)\b|\bhome screen\b/.test(text)) return "home";
+  if (/\b(close|exit|leave|quit)\b.*\b(studio|editor|3d|academy|course|simulator|tutor|classroom)\b|\b(go|come) (back|home)\b|\bhome screen\b/.test(text)) return "home";
   return null;
 }
 

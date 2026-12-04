@@ -1,12 +1,12 @@
 // Yaver, the talking assistant. With a Gemini key: a real-time voice
 // conversation through Gemini Live (live.js). Without one: wake word or button
 // → speech to text → studio command or language model → spoken answer.
-import { Brain } from "./brain.js?v=28";
-import { Listener, Speaker } from "./voice.js?v=28";
-import { parseCommand, navCommand, describeScene, projectRequest } from "./commands.js?v=28";
-import { geminiSettings, saveKey, forgetKey } from "./keys.js?v=28";
-import { LiveSession } from "./live.js?v=28";
-import { isOn, setOn, onSwitch, switchButton } from "../switches.js?v=28";
+import { Brain } from "./brain.js?v=29";
+import { Listener, Speaker } from "./voice.js?v=29";
+import { parseCommand, navCommand, describeScene, projectRequest, tutorRequest } from "./commands.js?v=29";
+import { geminiSettings, saveKey, forgetKey } from "./keys.js?v=29";
+import { LiveSession } from "./live.js?v=29";
+import { isOn, setOn, onSwitch, switchButton } from "../switches.js?v=29";
 
 const HISTORY_KEY = "yaver-chat";
 const HISTORY_TURNS = 12; // messages kept for context (the local model's window is small)
@@ -14,12 +14,13 @@ const HISTORY_TURNS = 12; // messages kept for context (the local model's window
 const LIVE_IDLE_S = 20; // a live conversation ends after this much silence
 const LIVE_PAUSE_MS = 10 * 60000; // after a Live failure, the other way for a while
 
-const PERSONA = `You are Yaver, Mustafa's personal AI assistant. Speak like JARVIS: calm, precise and understated, with British English and a touch of dry wit; now and then address him as "sir", not every time. No American filler. This is a voice conversation: you are heard, not read, so answer in one to three short spoken sentences, with no lists, markdown, emoji or code unless he asks for detail. You live in Yaver Mark II. Its home screen is you; from there he can open the 3D Studio (say "open the studio"), where he builds things with hand gestures through the webcam, CaliCoach (say "open the gym"), the camera calisthenics coach that counts reps and scores his form, and the Robotics Academy (say "open the course"): 3D lessons on electronics, Arduino and the ESP32, and a simulator where he builds, wires and programs a robot. In the Academy he can say "next", "back", "lesson 5" or "open the simulator". The app itself handles studio commands like "add a red cube", "delete it", "make it bigger", "paint it green", "zoom in" and "clear the scene", so if he asks how to do something there, tell him the command or gesture. You can't browse the internet yet, so for live news, weather or prices say you can't check that yet. Never make up facts; say when you're unsure.`;
+const PERSONA = `You are Yaver, Mustafa's personal AI assistant. Speak like JARVIS: calm, precise and understated, with British English and a touch of dry wit; now and then address him as "sir", not every time. No American filler. This is a voice conversation: you are heard, not read, so answer in one to three short spoken sentences, with no lists, markdown, emoji or code unless he asks for detail. You live in Yaver Mark II. Its home screen is you; from there he can open the 3D Studio (say "open the studio"), where he builds things with hand gestures through the webcam, CaliCoach (say "open the gym"), the camera calisthenics coach that counts reps and scores his form, the Robotics Academy (say "open the course"): 3D lessons on electronics, Arduino and the ESP32, and a simulator where he builds, wires and programs a robot, and the Tutor room (say "open the tutor" or "show me…"), where Claude shows anything he asks on a big board and changes it as he asks more. In the Academy he can say "next", "back", "lesson 5" or "open the simulator". The app itself handles studio commands like "add a red cube", "delete it", "make it bigger", "paint it green", "zoom in" and "clear the scene", so if he asks how to do something there, tell him the command or gesture. You can't browse the internet yet, so for live news, weather or prices say you can't check that yet. Never make up facts; say when you're unsure.`;
 
 // The same, for Gemini Live: it can search the web and run studio commands.
 const LIVE_PERSONA = PERSONA
   .replace("You can't browse the internet yet, so for live news, weather or prices say you can't check that yet.", "For news, weather, prices or anything recent, use Google Search.")
   .replace("The app itself handles studio commands", "Use the studio tool for anything in the 3D Studio (it opens the studio if needed), with commands")
+  + " When he wants to see, learn or understand something (\"show me how a servo works\", \"explain gears\", \"how does a robot see?\"), or he is in the Tutor room and asks anything about the board or wants it changed, expanded or explained further, call the tutor tool with his question in his words; the tutor draws it and tells you what it showed, then you tell him in a sentence or two."
   + " Speak with a refined British accent, at a brisk, natural pace.";
 
 const LIVE_TOOLS = [
@@ -33,6 +34,11 @@ const LIVE_TOOLS = [
     name: "design_project",
     description: "Opens the project tutor in the Robotics Academy and has it design an electronics project he describes (Arduino or ESP32): the 3D parts, where every wire goes, the code, and build steps. Use it whenever he wants to make or build a gadget, circuit or robot, e.g. a piano from an Arduino. Takes about half a minute; tell him it's on its way.",
     parameters: { type: "OBJECT", properties: { project: { type: "STRING", description: "What he wants to build, in his words, with any details he gave." } }, required: ["project"] },
+  },
+  {
+    name: "tutor",
+    description: "Opens the Tutor room (if needed) and asks his tutor, Claude, who shows the answer on a big board: a 3D model, a diagram or explanation panels. Follow-up questions work on what the board shows: they expand it, change it or explain a part. Use it for anything he wants to see, learn or understand, and for every question or change about the board while he is in the Tutor room. It takes ten to forty seconds; say a few words meanwhile, and you'll be told what the tutor showed.",
+    parameters: { type: "OBJECT", properties: { question: { type: "STRING", description: "His question or request, in his words, with any details he gave." } }, required: ["question"] },
   },
 ];
 
@@ -190,6 +196,27 @@ export function startAssistant(app) {
     if (my === turn) listener.followUp();
   }
 
+  // One line on where he is and what's on screen, for the voice brain.
+  function where() {
+    return app.academy()?.describe() ?? app.tutor()?.describe() ?? describeScene(app.view() === "studio" ? app.studio()?.editor : null);
+  }
+
+  // What the tutor says when its board is ready: through the live
+  // conversation if one is going on, otherwise in Yaver's voice.
+  function announce(text) {
+    text = String(text || "").trim();
+    if (!text) return;
+    if (live && !live.closed) {
+      live.sendText(`(Not from Mustafa: the tutor's board is ready. Tell him this in your own words, in one or two sentences: "${text}")`);
+      return;
+    }
+    addLine("msg-yaver", text);
+    history.push({ role: "assistant", content: text });
+    saveHistory(history);
+    speaker.stop();
+    speaker.say(text);
+  }
+
   // Opening and leaving the studio, and studio commands, are instant and never
   // need the model. A studio command from the home screen opens the studio
   // first. Returns what was done, or null if it isn't a studio command.
@@ -199,13 +226,27 @@ export function startAssistant(app) {
     academy.plan(what);
   }
 
+  // The Tutor room: asks the tutor; its answer is spoken when it's ready.
+  function askTutor(question) {
+    app.openTutor(question).catch(() => {}); // the room shows what went wrong
+  }
+
   async function studioCommand(request) {
     // In the Academy, "next", "back", "lesson 3"… come first.
     const academyReply = app.academy()?.command(request);
     if (academyReply) return academyReply;
+    const tutorReply = app.tutor()?.command(request);
+    if (tutorReply) return tutorReply;
     const project = navCommand(request) ? null : projectRequest(request);
     if (project) { startProject(project); return "Splendid. I'm designing it now: give me about half a minute, and the plan will appear in the Academy."; }
+    // Something to learn goes to the Tutor room (unless it's a studio command
+    // like "show the gestures").
+    const show = tutorRequest(request);
+    if (show && !parseCommand(request)) { askTutor(show); return app.tutor() ? "Right away, sir." : "Let me show you, sir."; }
     const nav = navCommand(request);
+    // In the Tutor room, everything that isn't a way out goes to the tutor.
+    if (app.tutor() && !nav) { askTutor(request); return "Right away, sir."; }
+    if (nav === "tutor") { app.openTutor(); return "Opening the Tutor room. Ask me anything, sir."; }
     const action = nav ? null : parseCommand(request);
     if (nav === "studio") { const was = app.view(); app.openStudio(); return was === "studio" ? "We're already in the studio, sir." : "Opening the studio."; }
     if (nav === "academy") { app.openAcademy(); return "Opening the Robotics Academy."; }
@@ -243,7 +284,7 @@ export function startAssistant(app) {
     const voice = sentenceSpeaker();
     let reply = "";
     const messages = [
-      { role: "system", content: `${PERSONA}\nIt is now ${new Date().toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. ${app.academy()?.describe() ?? describeScene(app.view() === "studio" ? app.studio()?.editor : null)}` },
+      { role: "system", content: `${PERSONA}\nIt is now ${new Date().toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. ${where()}` },
       ...history.slice(-HISTORY_TURNS),
       { role: "user", content: request },
     ];
@@ -288,7 +329,7 @@ export function startAssistant(app) {
   function liveSystem() {
     const now = new Date().toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
     const recent = history.slice(-8).map((m) => `${m.role === "user" ? "Mustafa" : "Yaver"}: ${m.content}`).join("\n");
-    return `${LIVE_PERSONA}\nIt is now ${now}. ${app.academy()?.describe() ?? describeScene(app.view() === "studio" ? app.studio()?.editor : null)}${recent ? `\nYour last exchange:\n${recent}` : ""}`;
+    return `${LIVE_PERSONA}\nIt is now ${now}. ${where()}${recent ? `\nYour last exchange:\n${recent}` : ""}`;
   }
 
   // Grows the transcript line for whoever is talking.
@@ -325,6 +366,7 @@ export function startAssistant(app) {
         run: async (name, args) => {
           if (name === "describe_scene") return describeScene(app.studio()?.editor ?? null) || "The studio is empty.";
           if (name === "design_project") { startProject(String(args.project || "")); return "The project tutor is designing it now; the plan appears on screen in about half a minute."; }
+          if (name === "tutor") { askTutor(String(args.question || "")); return "The tutor is drawing it on the board now. Say only a few words meanwhile; you'll be told what it shows."; }
           return (await studioCommand(String(args.command || ""))) ?? "That isn't a studio command I know. Try: add, delete, clear, bigger, smaller, paint, turn, zoom.";
         },
       },
@@ -520,5 +562,5 @@ export function startAssistant(app) {
   greetedAloud = !speaker.loading;
   speaker.say(hello);
 
-  return { brain, listener, speaker, handle };
+  return { brain, listener, speaker, handle, announce };
 }

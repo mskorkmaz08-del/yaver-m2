@@ -1,0 +1,116 @@
+/* The Tutor room: a side panel (questions, what the tutor said, suggestions)
+   and a big board the AI draws. */
+
+body[data-view="tutor"] .home-only,
+body[data-view="tutor"] .home-bg,
+body[data-view="tutor"] .studio-only { display: none !important; }
+body:not([data-view="tutor"]) .tutor-only { display: none !important; }
+/* The room has its own question box, so Yaver keeps just his orb here. */
+body[data-view="tutor"] .yaver { width: auto; }
+body[data-view="tutor"] .yaver-log,
+body[data-view="tutor"] .yaver-form,
+body[data-view="tutor"] .yaver-links,
+body[data-view="tutor"] .yaver-hint,
+body[data-view="tutor"] .yaver-brain,
+body[data-view="tutor"] .yaver-voice { display: none !important; }
+
+.open-tutor {
+  top: 160px; right: 16px; display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px 8px 10px; border-radius: 999px; color: var(--text); cursor: pointer; font: inherit;
+  border-color: rgba(255, 209, 102, 0.55);
+}
+.open-tutor svg { width: 20px; height: 20px; fill: none; stroke: #ffd166; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+
+#tutor { position: fixed; inset: 0; display: flex; }
+#tutor [hidden] { display: none !important; }
+
+.tu-side {
+  position: relative; flex: 0 0 340px; margin: 12px 0 12px 12px; padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+}
+.tu-head { display: flex; align-items: center; gap: 10px; }
+.tu-head .brand { flex: 1; font-size: 13px; }
+.tu-head .brand span { color: #ffd166; }
+.tu-brain {
+  font: inherit; font-size: 11px; padding: 3px 9px; border-radius: 999px; cursor: pointer;
+  background: none; color: var(--muted); border: 1px solid var(--line);
+}
+.tu-brain[data-brain="claude"] { color: #ffd166; border-color: rgba(255, 209, 102, 0.55); }
+.tu-brain[data-brain="none"] { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.6); }
+
+.tu-key { font-size: 12.5px; line-height: 1.45; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tu-key p { margin: 0 0 8px; }
+.tu-key a { color: var(--accent); }
+.tu-key-row { display: flex; gap: 6px; }
+.tu-key-row input, .tu-ask input {
+  flex: 1; min-width: 0; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 8px;
+  color: var(--text); font: inherit; padding: 8px 10px; outline: none;
+}
+.tu-key-row input:focus, .tu-ask input:focus { border-color: var(--accent); }
+.tu-key-row button, .tu-ask button {
+  font: inherit; padding: 7px 13px; border-radius: 8px; cursor: pointer;
+  background: rgba(76, 201, 255, 0.15); color: var(--text); border: 1px solid rgba(76, 201, 255, 0.5);
+}
+.tu-key-note { color: #ffd166; min-height: 0; }
+.tu-key-note:empty { display: none; }
+.tu-key-actions { display: flex; gap: 12px; }
+
+.tu-link {
+  background: none; border: 0; padding: 0; font: inherit; font-size: 12px; cursor: pointer;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 2px;
+}
+.tu-link:hover { color: var(--text); }
+
+.tu-title { margin: 4px 0 0; font-size: 20px; line-height: 1.25; font-weight: 650; }
+.tu-title:empty { display: none; }
+.tu-say { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+.tu-say:empty { display: none; }
+.tu-say.error { color: #ff6b6b; }
+
+.tu-status { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #ffd166; }
+.tu-status-text { flex: 1; }
+.tu-spin {
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 209, 102, 0.3); border-top-color: #ffd166;
+  animation: tu-spin 0.9s linear infinite;
+}
+@keyframes tu-spin { to { transform: rotate(360deg); } }
+
+.tu-chips, .tu-starters { display: flex; flex-direction: column; gap: 6px; }
+.tu-chip {
+  text-align: left; font: inherit; font-size: 13px; line-height: 1.35; padding: 7px 11px; border-radius: 10px; cursor: pointer;
+  background: rgba(76, 201, 255, 0.07); color: var(--text); border: 1px solid rgba(76, 201, 255, 0.3);
+}
+.tu-chip:hover { background: rgba(76, 201, 255, 0.16); border-color: var(--accent); }
+.tu-chip::before { content: "→ "; color: var(--accent); }
+
+.tu-trail {
+  margin: 0; padding: 8px 0 0 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted);
+  overflow-y: auto; min-height: 0; flex: 1 1 auto;
+}
+.tu-trail li { padding: 2px 0; cursor: pointer; }
+.tu-trail li:hover { color: var(--text); }
+.tu-trail li.now { color: var(--accent); cursor: default; }
+
+.tu-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.tu-focus { font-size: 12px; color: var(--muted); }
+.tu-focus b { color: #06d6a0; font-weight: 600; }
+.tu-ask { display: flex; gap: 6px; }
+.tu-tools { display: flex; gap: 14px; }
+
+.tu-stage { position: relative; flex: 1; margin: 12px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #07090f; }
+.tu-frame { width: 100%; height: 100%; border: 0; display: block; background: #07090f; transition: opacity 0.3s; }
+#tutor.busy .tu-frame { opacity: 0.45; }
+.tu-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(76, 201, 255, 0.1), transparent 60%); }
+.tu-empty-in { max-width: 560px; text-align: center; }
+.tu-empty h2 { font-size: 26px; font-weight: 600; margin: 0 0 8px; }
+.tu-empty p { color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
+.tu-starters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#tutor.busy .tu-empty { opacity: 0.4; pointer-events: none; }
+
+@media (max-width: 760px) {
+  #tutor { flex-direction: column-reverse; }
+  .tu-side { flex: 0 0 auto; max-height: 46vh; margin: 0 8px 8px; }
+  .tu-stage { margin: 8px 8px 0; }
+  .tu-starters { grid-template-columns: 1fr; }
+}

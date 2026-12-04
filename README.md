@@ -55,6 +55,18 @@ Which AI designs it: Google Gemini, with the same free key Yaver's voice uses (p
 
 By voice: "Yaver, I want to make a piano from an Arduino" (or anything with "make/build … Arduino/ESP32/circuit/robot…"). With Gemini Live, Yaver uses its `design_project` tool, and while a project is open it knows its parts, wiring and code, so you can ask it questions about them.
 
+## Tutor room (Claude)
+
+Click **Tutor** on the home screen, or just ask Yaver something to learn: "show me how a servo works", "explain gears", "how does a robot see?", "what's inside an ESP32?". There are no fixed lessons: each lesson starts with the question and goes wherever the follow-ups take it.
+
+- The tutor answers on a big **board**: a 3D model (Three.js), a diagram (SVG) or explanation panels, often with sliders and buttons. Yaver says a sentence or two about it, and the side panel suggests three follow-up questions, leaning towards robotics.
+- **Follow-ups work on what's shown.** "Make the gear bigger", "show the inside", "what's that part?": the tutor gets the current board and the lesson so far, and changes the board in place (small edits) or redraws it (big changes). Clicking a part on the board tells the tutor what you're pointing at; "Ask about this" buttons on the board ask it directly.
+- **Undo last step**, clicking an earlier question to go back to it, and **New lesson**. The lesson is kept in this browser (`yaver-tutor`).
+- By voice: anything you say in the room goes to the tutor ("new lesson", "undo" and "go home" still work). With Gemini Live, Yaver calls its `tutor` tool and tells you what the board shows.
+- **The brain is Claude** (`claude-opus-5-5`, streamed, with refusal fallbacks), called straight from the browser with an Anthropic API key pasted once in the room ("Connect Claude"); it's kept in this browser (`yaver-claude-key`, shared with the project tutor) and only sent to Anthropic. Without one, Gemini draws the boards with the free key.
+- The board is a page the AI writes, so it runs in a sandboxed frame (`sandbox="allow-scripts"`, no same-origin): it can't read the app, its keys or its storage; it can only send "ask this" and "pointing at that" messages. A board that throws an error is sent back once for a fix.
+- Code: `src/tutor/tutor.js` (the room), `src/tutor/brain.js` (prompt, JSON schema, edits), `src/assistant/claude.js` (key and model), `tutor.css`. Test: `node tests/tutor.mjs` (a pretend Claude over the real streaming format).
+
 ## Talking to Yaver
 
 **Fastest: Gemini Live.** Click "Add free Gemini key" under the orb and paste a free key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) once; it stays in this browser (Mark One's key is used automatically if it's there). Then "Yaver", the orb or Space starts a real-time voice conversation: your voice streams to Google and Yaver answers in under a second in the "Charon" voice. You can interrupt just by talking, it can search the web, and it runs studio commands. The conversation ends after 20 seconds of silence or a click on the orb.
