@@ -46,6 +46,107 @@ let TOKEN: String = {
   return t
 }()
 
+// ---- Updates -------------------------------------------------------------------------------
+
+// The app updates itself from the "mac-latest" release: version.txt there holds the
+// newest build number (CFBundleVersion). When it is newer, the zip downloads in the
+// background and Yaver asks to restart; a small script swaps the app and reopens it.
+let RELEASE = ProcessInfo.processInfo.environment["YAVER_UPDATE_URL"] ?? "https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/"
+// The build server's test sets this to install without the restart question.
+let UPDATE_AUTO = ProcessInfo.processInfo.environment["YAVER_UPDATE_AUTO"] == "1"
+let BUILD: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+
+final class Updater {
+  var busy = false
+  var ready: URL? = nil          // the new app, unpacked and waiting
+  var readyBuild = 0
+  var onReady: ((Int) -> Void)?
+  var onStatus: ((String) -> Void)?
+  let session: URLSession = {
+    let c = URLSessionConfiguration.ephemeral
+    c.requestCachePolicy = .reloadIgnoringLocalCacheData
+    c.timeoutIntervalForRequest = 30
+    c.timeoutIntervalForResource = 1800
+    return URLSession(configuration: c)
+  }()
+
+  var appURL: URL { Bundle.main.bundleURL }
+  // An app opened straight from Downloads runs from a read-only copy macOS makes.
+  var canReplace: Bool {
+    !appURL.path.contains("/AppTranslocation/") && FileManager.default.isWritableFile(atPath: appURL.deletingLastPathComponent().path)
+  }
+
+  func check(manual: Bool = false) {
+    if let _ = ready { onReady?(readyBuild); return }
+    if busy { if manual { onStatus?("Already downloading an update…") }; return }
+    busy = true
+    var req = URLRequest(url: URL(string: RELEASE + "version.txt")!)
+    req.cachePolicy = .reloadIgnoringLocalCacheData
+    session.dataTask(with: req) { data, resp, _ in
+      let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+      let latest = Int(String(data: data ?? Data(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
+      log("update check: this \(BUILD), latest \(latest) (HTTP \(code))")
+      guard code == 200, latest > BUILD else {
+        self.busy = false
+        if manual { DispatchQueue.main.async { self.onStatus?(code == 200 ? "Yaver Mark II is up to date (build \(BUILD))." : "Couldn't reach the update server. Check the internet and try again.") } }
+        return
+      }
+      if manual { DispatchQueue.main.async { self.onStatus?("Downloading build \(latest)…") } }
+      self.download(latest, manual: manual)
+    }.resume()
+  }
+
+  private func download(_ build: Int, manual: Bool) {
+    session.downloadTask(with: URL(string: RELEASE + "Yaver-Mark-II-Mac.zip")!) { tmp, resp, err in
+      defer { self.busy = false }
+      let fm = FileManager.default
+      let dir = supportDir.appendingPathComponent("update", isDirectory: true)
+      try? fm.removeItem(at: dir)
+      try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+      guard let tmp = tmp, (resp as? HTTPURLResponse)?.statusCode == 200 else {
+        log("update download failed: \(err?.localizedDescription ?? "HTTP")")
+        if manual { DispatchQueue.main.async { self.onStatus?("The download failed. Try again later.") } }
+        return
+      }
+      let zip = dir.appendingPathComponent("update.zip")
+      try? fm.moveItem(at: tmp, to: zip)
+      let r = run("/usr/bin/ditto", ["-x", "-k", zip.path, dir.path], timeout: 300)
+      try? fm.removeItem(at: zip)
+      let app = dir.appendingPathComponent("Yaver Mark II.app")
+      let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+      let got = Int(info?["CFBundleVersion"] as? String ?? "") ?? 0
+      guard r.status == 0, got >= build, fm.fileExists(atPath: app.appendingPathComponent("Contents/MacOS/YaverMarkII").path) else {
+        log("update unpack failed: code \(r.status), build \(got)")
+        if manual { DispatchQueue.main.async { self.onStatus?("The update didn't unpack. Try again later.") } }
+        return
+      }
+      _ = run("/usr/bin/xattr", ["-cr", app.path])
+      log("update ready: build \(got)")
+      DispatchQueue.main.async { self.ready = app; self.readyBuild = got; self.onReady?(got) }
+    }.resume()
+  }
+
+  // Quit, swap the app in place, open the new one.
+  func install() {
+    guard let new = ready else { return }
+    let script = supportDir.appendingPathComponent("install-update.sh")
+    let old = appURL.path
+    let sh = """
+    #!/bin/bash
+    while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.3; done
+    rm -rf "\(old).old"
+    mv "\(old)" "\(old).old" && mv "\(new.path)" "\(old)" && rm -rf "\(old).old" || { [ -d "\(old)" ] || mv "\(old).old" "\(old)"; }
+    open "\(old)"
+    """
+    try? sh.write(to: script, atomically: true, encoding: .utf8)
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/bin/bash")
+    p.arguments = [script.path]
+    try? p.run()
+    NSApp.terminate(nil)
+  }
+}
+
 // ---- Claude Code -------------------------------------------------------------------------
 
 // A PATH with the places Claude Code is usually installed (apps opened from the
@@ -385,6 +486,9 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
 final class AppDelegate: NSObject, NSApplicationDelegate {
   let server = Server()
   let yaver = YaverWindow()
+  let updater = Updater()
+  var updateTimer: Timer?
+  var asked = 0
   var setupWindow: NSWindow!
   let status = NSTextField(labelWithString: "Checking Claude…")
   let serverLine = NSTextField(labelWithString: "")
@@ -406,7 +510,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     server.start()
     yaver.show()
     refresh()
+    startUpdates()
   }
+
+  // Check a few seconds after opening, then every 4 hours.
+  func startUpdates() {
+    updater.onReady = { [weak self] b in self?.askToRestart(b) }
+    updater.onStatus = { msg in
+      let a = NSAlert(); a.messageText = "Updates"; a.informativeText = msg; a.runModal()
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.updater.check() }
+    updateTimer = Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in self?.updater.check() }
+  }
+
+  func askToRestart(_ build: Int) {
+    // Ask once per new build unless he asked himself.
+    if UPDATE_AUTO && updater.canReplace { updater.install(); return }
+    if asked == build && !manualCheck { return }
+    asked = build
+    manualCheck = false
+    let a = NSAlert()
+    a.messageText = "A new Yaver Mark II is ready"
+    if updater.canReplace {
+      a.informativeText = "Build \(build) is downloaded. Restart now to use it (takes a few seconds)."
+      a.addButton(withTitle: "Restart now")
+      a.addButton(withTitle: "Later")
+      if a.runModal() == .alertFirstButtonReturn { updater.install() }
+    } else {
+      a.informativeText = "Yaver can update itself once it lives in Applications. Quit it, drag Yaver Mark II from Downloads into Applications, and open it from there."
+      a.addButton(withTitle: "OK")
+      a.runModal()
+    }
+  }
+  var manualCheck = false
+  @objc func updatesClicked() { manualCheck = true; updater.check(manual: true) }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     if !hasVisibleWindows { yaver.show() }
@@ -428,6 +565,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     menu("Yaver Mark II", [
       item("Claude Setup…", #selector(showSetupClicked), ",", target: self),
+      item("Check for Updates…", #selector(updatesClicked), "u", target: self),
       .separator(),
       item("Hide Yaver Mark II", #selector(NSApplication.hide(_:)), "h"),
       item("Quit Yaver Mark II", #selector(NSApplication.terminate(_:)), "q"),
