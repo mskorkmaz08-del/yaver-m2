@@ -83,6 +83,31 @@ jobs:
           grep -q 'QUESTION: test' /tmp/fake-claude-stdin
           kill $PID || true
 
+      - name: Self-update test (a pretend newer build is served locally; the app swaps itself and reopens)
+        run: |
+          set -euo pipefail
+          pkill -f YaverMarkII || true
+          T="$RUNNER_TEMP/updtest"; rm -rf "$T"; mkdir -p "$T/apps" "$T/release" "$T/new"
+          ditto "$RUNNER_TEMP/Yaver Mark II.app" "$T/apps/Yaver Mark II.app"
+          NEXT=$(( ${{ github.run_number }} + 1 ))
+          ditto "$RUNNER_TEMP/Yaver Mark II.app" "$T/new/Yaver Mark II.app"
+          plutil -replace CFBundleVersion -string "$NEXT" "$T/new/Yaver Mark II.app/Contents/Info.plist"
+          codesign --force --deep --sign - "$T/new/Yaver Mark II.app"
+          ditto -c -k --keepParent "$T/new/Yaver Mark II.app" "$T/release/Yaver-Mark-II-Mac.zip"
+          echo "$NEXT" > "$T/release/version.txt"
+          (cd "$T/release" && python3 -m http.server 8799 >/dev/null 2>&1 &)
+          sleep 1
+          YAVER_UPDATE_URL=http://127.0.0.1:8799/ YAVER_UPDATE_AUTO=1 "$T/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
+          for i in $(seq 1 90); do
+            V=$(plutil -extract CFBundleVersion raw "$T/apps/Yaver Mark II.app/Contents/Info.plist" 2>/dev/null || echo 0)
+            [ "$V" = "$NEXT" ] && break; sleep 2
+          done
+          grep "update" ~/Library/Application\ Support/Yaver\ Mark\ II/app.log | tail -5 || true
+          test "$V" = "$NEXT"
+          test ! -e "$T/apps/Yaver Mark II.app.old"
+          sleep 5; pgrep -f "updtest/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" && echo "UPDATED AND REOPENED"
+          pkill -f YaverMarkII || true
+
       - name: Screenshot of the app window (to check the page renders inside the app)
         continue-on-error: true
         run: |
@@ -112,3 +137,6 @@ jobs:
         run: |
           gh release view mac-latest >/dev/null 2>&1 || gh release create mac-latest --prerelease --title "Yaver Mark II for Mac (latest build)" --notes "Download Yaver-Mark-II-Mac.zip, double-click it, drag Yaver Mark II into Applications and open it. The first time: System Settings → Privacy & Security → Open Anyway."
           gh release upload mac-latest "$RUNNER_TEMP/Yaver-Mark-II-Mac.zip" --clobber
+          # version.txt goes last: installed apps see the new build only once its zip is up.
+          echo "${{ github.run_number }}" > "$RUNNER_TEMP/version.txt"
+          gh release upload mac-latest "$RUNNER_TEMP/version.txt" --clobber
