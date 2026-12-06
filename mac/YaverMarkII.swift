@@ -50,10 +50,11 @@ let TOKEN: String = {
 
 // The app updates itself from the "mac-latest" release: version.txt there holds the
 // newest build number (CFBundleVersion). When it is newer, the zip downloads in the
-// background and Yaver asks to restart; a small script swaps the app and reopens it.
+// background and Yaver installs it by itself: a small script swaps the app and
+// reopens it a few seconds later. No downloads or buttons for Mustafa.
 let RELEASE = ProcessInfo.processInfo.environment["YAVER_UPDATE_URL"] ?? "https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/"
-// The build server's test sets this to install without the restart question.
-let UPDATE_AUTO = ProcessInfo.processInfo.environment["YAVER_UPDATE_AUTO"] == "1"
+// The build server's tests run the app from a temp folder: don't move it to Applications.
+let NO_MOVE = ProcessInfo.processInfo.environment["YAVER_NO_MOVE"] == "1"
 let BUILD: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
 
 final class Updater {
@@ -526,7 +527,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let yaver = YaverWindow()
   let updater = Updater()
   var updateTimer: Timer?
-  var asked = 0
   var setupWindow: NSWindow!
   let status = NSTextField(labelWithString: "Checking Claude…")
   let serverLine = NSTextField(labelWithString: "")
@@ -570,8 +570,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
+  // Opened from Downloads (or anywhere else)? Put the app in Applications and reopen
+  // it from there, so it can always update itself.
+  func moveToApplications() -> Bool {
+    let here = Bundle.main.bundleURL
+    if NO_MOVE || here.path.hasPrefix("/Applications/") || here.path.hasPrefix(home.path + "/Applications/") { return false }
+    let fm = FileManager.default
+    let system = URL(fileURLWithPath: "/Applications", isDirectory: true)
+    let dir = fm.isWritableFile(atPath: system.path) ? system : home.appendingPathComponent("Applications", isDirectory: true)
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    let dest = dir.appendingPathComponent("Yaver Mark II.app")
+    // An older copy there (maybe still running) goes first.
+    for o in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "") where o.processIdentifier != ProcessInfo.processInfo.processIdentifier { o.forceTerminate() }
+    let tmp = dir.appendingPathComponent(".Yaver Mark II.app.new")
+    try? fm.removeItem(at: tmp)
+    let r = run("/usr/bin/ditto", [here.path, tmp.path], timeout: 300)
+    guard r.status == 0 else { log("move to Applications failed: \(String(decoding: r.err, as: UTF8.self))"); try? fm.removeItem(at: tmp); return false }
+    _ = run("/usr/bin/xattr", ["-cr", tmp.path])
+    try? fm.removeItem(at: dest)
+    do { try fm.moveItem(at: tmp, to: dest) } catch { log("move to Applications failed: \(error)"); return false }
+    log("moved to \(dest.path); reopening from there")
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/bin/bash")
+    p.arguments = ["-c", "sleep 1; open \"$0\"", dest.path]
+    try? p.run()
+    return true
+  }
+
   func applicationDidFinishLaunching(_ note: Notification) {
     log("start: build \(BUILD), macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(Bundle.main.bundlePath)")
+    if moveToApplications() { NSApp.terminate(nil); return }
     closeOtherCopies()
     buildMenu()
     yaver.build()
@@ -592,37 +620,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     startUpdates()
   }
 
-  // Check a few seconds after opening, then every 4 hours.
+  // Check right after opening, every 30 minutes, and when the Mac wakes up.
+  // A new build installs by itself.
   func startUpdates() {
-    updater.onReady = { [weak self] b in self?.askToRestart(b) }
+    updater.onReady = { [weak self] b in self?.installNow(b) }
     updater.onStatus = { msg in
       let a = NSAlert(); a.messageText = "Updates"; a.informativeText = msg; a.runModal()
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.updater.check() }
-    updateTimer = Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in self?.updater.check() }
-  }
-
-  func askToRestart(_ build: Int) {
-    // Ask once per new build unless he asked himself.
-    if UPDATE_AUTO && updater.canReplace { updater.install(); return }
-    if asked == build && !manualCheck { return }
-    asked = build
-    manualCheck = false
-    let a = NSAlert()
-    a.messageText = "A new Yaver Mark II is ready"
-    if updater.canReplace {
-      a.informativeText = "Build \(build) is downloaded. Restart now to use it (takes a few seconds)."
-      a.addButton(withTitle: "Restart now")
-      a.addButton(withTitle: "Later")
-      if a.runModal() == .alertFirstButtonReturn { updater.install() }
-    } else {
-      a.informativeText = "Yaver can update itself once it lives in Applications. Quit it, drag Yaver Mark II from Downloads into Applications, and open it from there."
-      a.addButton(withTitle: "OK")
-      a.runModal()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.updater.check() }
+    updateTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in self?.updater.check() }
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+      DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self?.updater.check() }
     }
   }
-  var manualCheck = false
-  @objc func updatesClicked() { manualCheck = true; updater.check(manual: true) }
+
+  // Install at once: a short note on the page, then the app swaps itself and reopens.
+  func installNow(_ build: Int) {
+    guard updater.canReplace else { log("update \(build) ready but the app can't replace itself here"); return }
+    log("installing build \(build)")
+    let js = "(function(){var d=document.createElement('div');d.textContent='Updating Yaver Mark II… back in a few seconds';d.style.cssText='position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483647;background:#0b1626;color:#7cc4ff;border:1px solid #7cc4ff;border-radius:8px;padding:8px 16px;font:13px -apple-system,sans-serif';document.documentElement.appendChild(d)})()"
+    yaver.web.evaluateJavaScript(js, completionHandler: nil)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.updater.install() }
+  }
+
+  @objc func updatesClicked() { updater.check(manual: true) }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     if !hasVisibleWindows { yaver.show() }
