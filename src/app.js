@@ -2,7 +2,7 @@
 // Robotics Academy and the Tutor room open on top of it (buttons, voice, or
 // the #studio, #academy and #tutor addresses). Each is loaded the first time it's needed, and the
 // camera only runs while one of them is open.
-import { startAssistant } from "./assistant/assistant.js?v=32";
+import { startAssistant } from "./assistant/assistant.js?v=33";
 
 const VERSION = new URL(import.meta.url).searchParams.get("v") ?? "dev";
 for (const el of document.querySelectorAll(".app-version")) el.textContent = `v${VERSION}`;
@@ -29,7 +29,7 @@ function show(name) {
 async function openStudio() {
   if (location.hash !== "#studio") history.pushState(null, "", "#studio");
   show("studio");
-  opening ??= import("./studio.js?v=32").then((m) => {
+  opening ??= import("./studio.js?v=33").then((m) => {
     studio = m;
     if (view() !== "studio") studio.pause(); // went home while it was loading
   });
@@ -42,7 +42,7 @@ async function openAcademy(sub = "") {
   const hash = sub ? `#academy/${sub}` : "#academy";
   if (location.hash !== hash) history.pushState(null, "", hash);
   show("academy");
-  openingAcademy ??= import("./academy/academy.js?v=32").then((m) => {
+  openingAcademy ??= import("./academy/academy.js?v=33").then((m) => {
     academy = m;
     academy.setHome(goHome);
     if (view() !== "academy") academy.pause();
@@ -58,7 +58,7 @@ async function openAcademy(sub = "") {
 async function openTutor(question = "") {
   if (location.hash !== "#tutor") history.pushState(null, "", "#tutor");
   show("tutor");
-  openingTutor ??= import("./tutor/tutor.js?v=32").then((m) => {
+  openingTutor ??= import("./tutor/tutor.js?v=33").then((m) => {
     tutor = m;
     tutor.setHome(goHome);
     tutor.setSpeak((text) => window.yaver.assistant.announce(text));
