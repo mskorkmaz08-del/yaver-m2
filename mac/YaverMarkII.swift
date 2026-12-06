@@ -255,7 +255,11 @@ final class Server {
   var running = false
   var onChange: () -> Void = {}
 
+  var failure: String? = nil
+  var tries = 0
+
   func start() {
+    tries += 1
     let params = NWParameters.tcp
     params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: PORT)!)
     params.allowLocalEndpointReuse = true
@@ -264,7 +268,11 @@ final class Server {
     l.stateUpdateHandler = { [weak self] state in
       switch state {
       case .ready: self?.running = true; log("listening on 127.0.0.1:\(PORT)")
-      case .failed(let e): self?.running = false; log("listener failed: \(e)")
+      case .failed(let e):
+        self?.running = false
+        log("listener failed: \(e)")
+        self?.listener?.cancel()
+        self?.failure = "\(e)"
       default: break
       }
       DispatchQueue.main.async { self?.onChange() }
@@ -442,6 +450,32 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
   }
 
   func load() { web.load(URLRequest(url: APP_URL)) }
+
+  // Never a blank window: when the page can't load, say why and offer a retry.
+  func showProblem(_ title: String, _ detail: String) {
+    let esc = { (t: String) in t.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
+    let html = """
+    <!doctype html><meta charset="utf-8"><body style="background:#0b0f17;color:#e8eefc;font:15px -apple-system,sans-serif;padding:48px;line-height:1.5">
+    <h2 style="color:#7cc4ff">\(esc(title))</h2><p>\(esc(detail))</p>
+    <p><a href="yaver-retry:" style="color:#0b0f17;background:#7cc4ff;padding:9px 18px;border-radius:8px;text-decoration:none;font-weight:600">Try again</a></p>
+    <p style="color:#8894aa;font-size:12px">If it keeps happening, send Claude a photo of this screen. Details: macOS \(ProcessInfo.processInfo.operatingSystemVersionString), build \(BUILD).</p>
+    """
+    web.loadHTMLString(html, baseURL: nil)
+  }
+  var onRetry: () -> Void = {}
+
+  // The page's renderer crashed (e.g. out of memory): that leaves a white window, so reload.
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    log("web content process ended; reloading")
+    load()
+  }
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    log("page load failed: \(error.localizedDescription)")
+    showProblem("Yaver couldn't open its page", error.localizedDescription)
+  }
+  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    log("page failed: \(error.localizedDescription)")
+  }
   func show() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
 
   // Camera and microphone: the page asks, macOS asks him once for the app.
@@ -459,6 +493,7 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
   // Pages of the app stay in the app; anything else opens in his browser.
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     guard let url = action.request.url else { return decisionHandler(.allow) }
+    if url.scheme == "yaver-retry" { decisionHandler(.cancel); onRetry(); return }
     let ours = url.host == "127.0.0.1" || ["about", "blob", "data"].contains(url.scheme ?? "")
     if ours || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
     NSWorkspace.shared.open(url)
@@ -471,6 +506,9 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
       webView.evaluateJavaScript("[document.title, document.body.dataset.view, String(window.studioStarted), (window.__yaverErrors || []).join(' | ')].join(' ; ')") { out, err in
         log("page: \(out ?? err.map { String(describing: $0) } ?? "?")")
       }
+      // Errors on the page show as a small strip at the top, so a broken screen explains itself.
+      let js = "(function(){var e=window.__yaverErrors||[];if(!e.length||document.getElementById('yaver-errs'))return;var d=document.createElement('div');d.id='yaver-errs';d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#5a1620;color:#fff;font:12px -apple-system,sans-serif;padding:6px 12px;white-space:pre-wrap';d.textContent='Yaver hit an error (send Claude a photo of this): '+e.slice(0,4).join(' | ');d.onclick=function(){d.remove()};document.documentElement.appendChild(d)})()"
+      if webView.url?.host == "127.0.0.1" { webView.evaluateJavaScript(js, completionHandler: nil) }
     }
   }
 
@@ -497,7 +535,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   var poll: Timer?
   var loaded = false
 
+  // An older copy still running (the first Mac app stayed open in the background)
+  // holds port 8788, and then this window stays white. Close it first.
+  func closeOtherCopies() {
+    let me = ProcessInfo.processInfo.processIdentifier
+    let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0.processIdentifier != me }
+    for o in others { log("closing another running copy (pid \(o.processIdentifier))"); o.terminate() }
+    let until = Date().addingTimeInterval(3)
+    while others.contains(where: { !$0.isTerminated }) && Date() < until { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+    for o in others where !o.isTerminated { o.forceTerminate() }
+    // Anything else of ours still holding the port (a copy started from Terminal, say).
+    let r = run("/usr/sbin/lsof", ["-nP", "-t", "-iTCP:\(PORT)", "-sTCP:LISTEN"])
+    for pidText in String(decoding: r.out, as: UTF8.self).split(separator: "\n") {
+      guard let pid = Int32(pidText), pid != me else { continue }
+      let path = run("/bin/ps", ["-o", "comm=", "-p", "\(pid)"]).out
+      let name = String(decoding: path, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+      log("port \(PORT) is held by pid \(pid): \(name)")
+      if name.hasSuffix("/YaverMarkII") { kill(pid, SIGTERM); usleep(500_000) }
+    }
+  }
+
+  // Start the server; if the port is busy, try again a few times, then explain on screen.
+  func startServer() {
+    server.failure = nil
+    server.start()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+      guard let self = self, !self.server.running else { return }
+      if self.server.tries < 4 { self.closeOtherCopies(); self.startServer(); return }
+      let r = run("/usr/sbin/lsof", ["-nP", "-iTCP:\(PORT)", "-sTCP:LISTEN"])
+      let who = String(decoding: r.out, as: UTF8.self).split(separator: "\n").dropFirst().first.map { String($0.split(separator: " ").first ?? "") } ?? ""
+      self.yaver.showProblem("Yaver's local server couldn't start",
+        who.isEmpty ? "Port \(PORT) on this Mac is busy or blocked (\(self.server.failure ?? "no answer")). Quit Yaver Mark II and open it again, or restart the Mac."
+                    : "Another app, \(who), is using port \(PORT). Quit it (or restart the Mac), then click Try again.")
+    }
+  }
+
   func applicationDidFinishLaunching(_ note: Notification) {
+    log("start: build \(BUILD), macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(Bundle.main.bundlePath)")
+    closeOtherCopies()
     buildMenu()
     yaver.build()
     yaver.onSetup = { [weak self] in self?.showSetup(); self?.setupClicked() }
@@ -507,7 +582,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       self.refreshServer()
       if self.server.running && !self.loaded { self.loaded = true; self.yaver.load() }
     }
-    server.start()
+    yaver.onRetry = { [weak self] in
+      guard let self = self else { return }
+      if self.server.running { self.yaver.load() } else { self.server.tries = 0; self.closeOtherCopies(); self.startServer() }
+    }
+    startServer()
     yaver.show()
     refresh()
     startUpdates()
@@ -590,6 +669,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
       item("Close", #selector(NSWindow.performClose(_:)), "w"),
     ])
+    menu("Help", [
+      item("Show Log", #selector(logClicked), "l", [.command, .option], target: self),
+    ])
     NSApp.mainMenu = main
   }
 
@@ -671,6 +753,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   @objc func showSetupClicked() { showSetup(); refresh() }
+  @objc func logClicked() { NSWorkspace.shared.open(supportDir.appendingPathComponent("app.log")) }
   @objc func reloadClicked() { yaver.web.reload() }
   @objc func homeClicked() { yaver.load() }
   @objc func checkClicked() { status.stringValue = "Checking Claude…"; refresh() }

@@ -83,6 +83,44 @@ jobs:
           grep -q 'QUESTION: test' /tmp/fake-claude-stdin
           kill $PID || true
 
+      - name: Old copy test (a copy left running holds the port; the new one closes it and loads)
+        run: |
+          set -euo pipefail
+          pkill -f YaverMarkII || true; sleep 1
+          LOG=~/Library/Application\ Support/Yaver\ Mark\ II/app.log
+          : > "$LOG"
+          "$RUNNER_TEMP/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
+          OLD=$!
+          for i in $(seq 1 20); do curl -s -o /dev/null http://127.0.0.1:8788/ && break; sleep 1; done
+          T="$RUNNER_TEMP/oldcopy"; rm -rf "$T"; mkdir -p "$T"
+          ditto "$RUNNER_TEMP/Yaver Mark II.app" "$T/Yaver Mark II.app"
+          "$T/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
+          NEW=$!
+          for i in $(seq 1 40); do grep -q "page: Yaver Mark II ; home" "$LOG" && break; sleep 1; done
+          cat "$LOG"
+          grep -q "closing another running copy" "$LOG"
+          if kill -0 $OLD 2>/dev/null; then echo "old copy still running"; exit 1; fi
+          kill -0 $NEW
+          grep -q "page: Yaver Mark II ; home" "$LOG"
+          pkill -f YaverMarkII || true; sleep 1
+
+      - name: Busy port test (another program holds 8788; the app says so instead of a white window)
+        run: |
+          set -euo pipefail
+          LOG=~/Library/Application\ Support/Yaver\ Mark\ II/app.log
+          : > "$LOG"
+          python3 -c 'import socket,time; s=socket.socket(); s.bind(("127.0.0.1",8788)); s.listen(); time.sleep(60)' &
+          HOLD=$!
+          sleep 1
+          "$RUNNER_TEMP/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
+          APPPID=$!
+          sleep 25
+          cat "$LOG"
+          grep -q "port 8788 is held by pid $HOLD" "$LOG"
+          kill -0 $APPPID
+          kill $HOLD || true
+          pkill -f YaverMarkII || true; sleep 1
+
       - name: Self-update test (a pretend newer build is served locally; the app swaps itself and reopens)
         run: |
           set -euo pipefail
