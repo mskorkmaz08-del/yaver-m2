@@ -3,10 +3,10 @@
 // shows in 3D. It asks Google Gemini with the free key Yaver already has, or
 // Claude when an Anthropic API key has been added. Both keys stay in this
 // browser and go only to Google or Anthropic.
-import { geminiSettings } from "../assistant/keys.js?v=33";
-import { pickChatModel } from "../assistant/gemini.js?v=33";
-import { KINDS } from "./project-parts.js?v=33";
-import { claudeKey, saveClaudeKey, forgetClaudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=33";
+import { geminiSettings } from "../assistant/keys.js?v=34";
+import { pickChatModel } from "../assistant/gemini.js?v=34";
+import { KINDS } from "./project-parts.js?v=34";
+import { claudeKey, saveClaudeKey, forgetClaudeKey, claudeModel, claudeRequest, CLAUDE_SDK } from "../assistant/claude.js?v=34";
 
 export { claudeKey, saveClaudeKey, forgetClaudeKey };
 
@@ -154,13 +154,11 @@ async function askClaude(request, previous, signal) {
   let response;
   try {
     response = await client.beta.messages.create({
-      model: CLAUDE_MODEL,
+      ...claudeRequest(),
       max_tokens: 16000,
       system: PROMPT,
       messages: [{ role: "user", content: userText(request, previous) }],
       output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
     }, { signal });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new Error("Anthropic didn't accept the Claude key. Check it at console.anthropic.com.");

@@ -49,7 +49,7 @@ export default class Anthropic {
       const { betas, ...body } = params;
       const done = (async () => {
         const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal, body: JSON.stringify({ ...body, stream: true }),
-          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": betas.join(","), "anthropic-dangerous-direct-browser-access": "true", "content-type": "application/json" } });
+          headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": (betas || []).join(","), "anthropic-dangerous-direct-browser-access": "true", "content-type": "application/json" } });
         if (res.status === 401) throw new AuthenticationError(401, "bad key");
         if (!res.ok) throw new APIError(res.status, await res.text());
         let text = "", stop = null;
@@ -136,7 +136,7 @@ reply({ say: "Here is a servo opened up, sir. The gear on the left turns the out
 await page.locator(".tu-starters .tu-chip", { hasText: "servo motor" }).click();
 await page.waitForFunction(() => document.querySelector(".tu-frame")?.srcdoc?.includes("Inside a servo") && !document.getElementById("tutor").classList.contains("busy"));
 const first = requests[0];
-check(first?.body.model === "claude-opus-5-5", "asks claude-opus-5-5");
+check(first?.body.model === "claude-sonnet-5-5", "asks claude-sonnet-5-5 by default");
 const keyOf = (h) => h?.["x-api-key"] || (h?.authorization || "").replace(/^Bearer /, "");
 check(keyOf(first?.headers) === "sk-ant-test-key", "sends the saved key to Anthropic");
 check(first?.headers["anthropic-dangerous-direct-browser-access"] === "true", "uses direct browser access");
@@ -159,9 +159,13 @@ await frame().locator("#gear").click();
 await page.waitForSelector(".tu-focus:not([hidden])");
 check((await page.locator(".tu-focus b").textContent()) === "output gear", "clicking a part on the board shows what he's pointing at");
 reply({ say: "I've made the gear bigger and coloured it green.", title: "Inside a servo", suggestions: ["Why plastic gears?"], edits: [{ find: "width:120px;height:120px;margin:40px;border-radius:50%;background:#ffd166", replace: "width:200px;height:200px;margin:40px;border-radius:50%;background:#06d6a0" }], html: "" });
+await page.selectOption(".tu-model select", "haiku");
+check((await page.evaluate(() => localStorage.getItem("yaver-claude-model"))) === "haiku", "the model picker saves the choice");
 await page.fill(".tu-ask input", "make it bigger and green");
 await page.press(".tu-ask input", "Enter");
 await page.waitForFunction(() => document.querySelector(".tu-frame").srcdoc.includes("#06d6a0"));
+check(requests[1].body.model === "claude-haiku-5-5" && !("fallbacks" in requests[1].body), "the picked model (Haiku, no fallbacks) is used for the next question");
+await page.selectOption(".tu-model select", "opus");
 const second = requests[1].body.messages[0].content;
 check(second.includes("THE CURRENT BOARD (\"Inside a servo\")") && second.includes('id="gear"'), "the follow-up sends the current board");
 check(second.includes("He asked: How does a servo motor know where to stop?"), "the follow-up sends the lesson so far");
