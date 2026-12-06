@@ -11,9 +11,9 @@
 //    8787). Nothing to pay beyond the plan he has.
 // 2. "claude": the Anthropic API with a key pasted once (paid per use).
 // 3. "gemini": the free Gemini key Yaver already has.
-import { claudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=32";
-import { geminiSettings } from "../assistant/keys.js?v=32";
-import { pickChatModel } from "../assistant/gemini.js?v=32";
+import { claudeKey, claudeModel, claudeRequest, CLAUDE_SDK } from "../assistant/claude.js?v=33";
+import { geminiSettings } from "../assistant/keys.js?v=33";
+import { pickChatModel } from "../assistant/gemini.js?v=33";
 
 // ---- Claude on this Mac (the Yaver bridge) ------------------------------------------
 
@@ -22,7 +22,6 @@ export const BRIDGE_CMD = "mkdir -p ~/yaver-bridge && curl -fsSL -o ~/yaver-brid
 // The Mac app first, then Mark One's bridge.
 export const MAC_APP_URL = "https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/Yaver-Mark-II-Mac.zip";
 const BRIDGES = ["http://127.0.0.1:8788", "http://127.0.0.1:8787", "http://localhost:8788", "http://localhost:8787"];
-const MAC_MODEL = "sonnet"; // Claude Code's current Sonnet: quick, and kind to the plan's limits
 
 let mac = null;           // { url, token } once paired
 let macState = { at: 0, state: "none" }; // "ready" | "old" (bridge without /ask) | "none"
@@ -154,7 +153,7 @@ async function askMac(text, signal) {
     res = await fetch(`${mac.url}/ask`, {
       method: "POST",
       headers: { Authorization: `Bearer ${mac.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ system: PROMPT, prompt: text, schema: SCHEMA, model: MAC_MODEL, effort: "medium" }),
+      body: JSON.stringify({ system: PROMPT, prompt: text, schema: SCHEMA, model: claudeModel().id, effort: "medium" }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(320000)].filter(Boolean)),
     });
   } catch (err) {
@@ -183,13 +182,11 @@ async function askClaude(text, onText, signal) {
   let message;
   try {
     const stream = client.beta.messages.stream({
-      model: CLAUDE_MODEL,
+      ...claudeRequest(),
       max_tokens: 64000,
       system: PROMPT,
       messages: [{ role: "user", content: text }],
       output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
     }, { signal });
     let soFar = "";
     stream.on("text", (delta) => { soFar += delta; onText(soFar); });

@@ -1,12 +1,12 @@
 // Yaver, the talking assistant. With a Gemini key: a real-time voice
 // conversation through Gemini Live (live.js). Without one: wake word or button
 // → speech to text → studio command or language model → spoken answer.
-import { Brain } from "./brain.js?v=32";
-import { Listener, Speaker } from "./voice.js?v=32";
-import { parseCommand, navCommand, describeScene, projectRequest, tutorRequest } from "./commands.js?v=32";
-import { geminiSettings, saveKey, forgetKey } from "./keys.js?v=32";
-import { LiveSession } from "./live.js?v=32";
-import { isOn, setOn, onSwitch, switchButton } from "../switches.js?v=32";
+import { Brain } from "./brain.js?v=33";
+import { Listener, Speaker } from "./voice.js?v=33";
+import { parseCommand, navCommand, describeScene, projectRequest, tutorRequest } from "./commands.js?v=33";
+import { geminiSettings, saveKey, forgetKey } from "./keys.js?v=33";
+import { LiveSession } from "./live.js?v=33";
+import { isOn, setOn, onSwitch, switchButton } from "../switches.js?v=33";
 
 const HISTORY_KEY = "yaver-chat";
 const HISTORY_TURNS = 12; // messages kept for context (the local model's window is small)

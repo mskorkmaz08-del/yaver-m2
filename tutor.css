@@ -95,7 +95,9 @@ body[data-view="tutor"] .yaver-voice { display: none !important; }
 .tu-focus { font-size: 12px; color: var(--muted); }
 .tu-focus b { color: #06d6a0; font-weight: 600; }
 .tu-ask { display: flex; gap: 6px; }
-.tu-tools { display: flex; gap: 14px; }
+.tu-tools { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.tu-model { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.tu-model select { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
 
 .tu-stage { position: relative; flex: 1; margin: 12px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #07090f; }
 .tu-frame { width: 100%; height: 100%; border: 0; display: block; background: #07090f; transition: opacity 0.3s; }
