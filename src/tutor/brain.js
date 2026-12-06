@@ -11,9 +11,9 @@
 //    8787). Nothing to pay beyond the plan he has.
 // 2. "claude": the Anthropic API with a key pasted once (paid per use).
 // 3. "gemini": the free Gemini key Yaver already has.
-import { claudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=32";
-import { geminiSettings } from "../assistant/keys.js?v=32";
-import { pickChatModel } from "../assistant/gemini.js?v=32";
+import { claudeKey, CLAUDE_MODEL, CLAUDE_SDK } from "../assistant/claude.js?v=33";
+import { geminiSettings } from "../assistant/keys.js?v=33";
+import { pickChatModel } from "../assistant/gemini.js?v=33";
 
 // ---- Claude on this Mac (the Yaver bridge) ------------------------------------------
 

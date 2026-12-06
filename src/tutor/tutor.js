@@ -8,8 +8,8 @@
 // The board is a page the AI writes. It runs in a sandboxed frame with no
 // access to this app, its keys or its storage; it can only send two kinds of
 // message back: "ask this" and "he's pointing at that".
-import { askTutor, applyEdits, earlySay, tutorBrain, macBridge, BRIDGE_CMD, MAC_APP_URL } from "./brain.js?v=32";
-import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=32";
+import { askTutor, applyEdits, earlySay, tutorBrain, macBridge, BRIDGE_CMD, MAC_APP_URL } from "./brain.js?v=33";
+import { claudeKey, saveClaudeKey, forgetClaudeKey } from "../assistant/claude.js?v=33";
 
 const STORE = "yaver-tutor";
 // Running inside the Yaver Mark II Mac app (mac/YaverMarkII.swift)?
