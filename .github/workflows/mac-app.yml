@@ -15,6 +15,9 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
+    env:
+      # The tests run the app from temp folders; it would otherwise move itself to Applications.
+      YAVER_NO_MOVE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,6 +27,7 @@ jobs:
       - name: Build (Apple silicon and Intel)
         run: |
           set -euo pipefail
+          launchctl setenv YAVER_NO_MOVE 1   # apps started with "open" too
           swift --version
           OUT="$RUNNER_TEMP/build"; mkdir -p "$OUT"
           for arch in arm64 x86_64; do
@@ -136,7 +140,7 @@ jobs:
           echo "$NEXT" > "$T/release/version.txt"
           (cd "$T/release" && python3 -m http.server 8799 >/dev/null 2>&1 &)
           sleep 1
-          YAVER_UPDATE_URL=http://127.0.0.1:8799/ YAVER_UPDATE_AUTO=1 "$T/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
+          YAVER_UPDATE_URL=http://127.0.0.1:8799/ "$T/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
           for i in $(seq 1 90); do
             V=$(plutil -extract CFBundleVersion raw "$T/apps/Yaver Mark II.app/Contents/Info.plist" 2>/dev/null || echo 0)
             [ "$V" = "$NEXT" ] && break; sleep 2
@@ -146,6 +150,24 @@ jobs:
           test ! -e "$T/apps/Yaver Mark II.app.old"
           sleep 5; pgrep -f "updtest/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" && echo "UPDATED AND REOPENED"
           pkill -f YaverMarkII || true
+
+      - name: Move test (opened from another folder, the app moves itself into Applications)
+        run: |
+          set -euo pipefail
+          pkill -f YaverMarkII || true; sleep 1
+          LOG=~/Library/Application\ Support/Yaver\ Mark\ II/app.log
+          : > "$LOG"
+          T="$RUNNER_TEMP/Downloads"; rm -rf "$T"; mkdir -p "$T"
+          ditto "$RUNNER_TEMP/Yaver Mark II.app" "$T/Yaver Mark II.app"
+          rm -rf "/Applications/Yaver Mark II.app"
+          env -u YAVER_NO_MOVE "$T/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
+          for i in $(seq 1 60); do grep -q "Applications/Yaver Mark II.app" "$LOG" && grep -q "listening" "$LOG" && break; sleep 1; done
+          cat "$LOG"
+          test -x "/Applications/Yaver Mark II.app/Contents/MacOS/YaverMarkII"
+          grep -q "moved to /Applications/Yaver Mark II.app" "$LOG"
+          sleep 3; pgrep -f "/Applications/Yaver Mark II.app/Contents/MacOS/YaverMarkII"
+          pkill -f YaverMarkII || true; sleep 1
+          rm -rf "/Applications/Yaver Mark II.app"
 
       - name: Screenshot of the app window (to check the page renders inside the app)
         continue-on-error: true
