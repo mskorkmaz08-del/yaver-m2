@@ -109,9 +109,10 @@ jobs:
           set -euo pipefail
           LOG=~/Library/Application\ Support/Yaver\ Mark\ II/app.log
           : > "$LOG"
-          python3 -c 'import socket,time; s=socket.socket(); s.bind(("127.0.0.1",8788)); s.listen(); time.sleep(60)' &
+          python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",8788)); s.listen(); time.sleep(60)' &
           HOLD=$!
-          sleep 1
+          for i in $(seq 1 10); do lsof -nP -iTCP:8788 -sTCP:LISTEN | grep -q python && break; sleep 1; done
+          kill -0 $HOLD
           "$RUNNER_TEMP/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
           APPPID=$!
           sleep 25
