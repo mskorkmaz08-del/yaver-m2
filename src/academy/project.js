@@ -4,13 +4,13 @@
 // the code line by line, and then runs the sketch against the circuit as
 // wired: buttons can be pressed, the buzzer plays, LEDs light, servos turn.
 import * as THREE from "three";
-import { arduinoUno, esp32, WIRE_COLORS } from "./parts.js?v=33";
-import { stopTweens } from "./anim.js?v=33";
-import { withBreadboard, benchPlan, benchWire, harness, surfaces, holeName } from "./bench.js?v=33";
-import { buildPart } from "./project-parts.js?v=33";
-import { SketchRunner } from "./sketch.js?v=33";
-import { KIT_SHOP, KEYPAD_KEYS } from "./kit-parts.js?v=33";
-import { kitLibs, IR_KEYS, CARDS } from "./kit-sim.js?v=33";
+import { arduinoUno, esp32, WIRE_COLORS } from "./parts.js?v=34";
+import { stopTweens } from "./anim.js?v=34";
+import { withBreadboard, benchPlan, benchWire, harness, surfaces, holeName } from "./bench.js?v=34";
+import { buildPart } from "./project-parts.js?v=34";
+import { SketchRunner } from "./sketch.js?v=34";
+import { KIT_SHOP, KEYPAD_KEYS } from "./kit-parts.js?v=34";
+import { kitLibs, IR_KEYS, CARDS } from "./kit-sim.js?v=34";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

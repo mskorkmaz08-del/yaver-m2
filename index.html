@@ -4,9 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Yaver Mark II</title>
-  <link rel="stylesheet" href="style.css?v=33" />
-  <link rel="stylesheet" href="academy.css?v=33" />
-  <link rel="stylesheet" href="tutor.css?v=33" />
+  <link rel="stylesheet" href="style.css?v=34" />
+  <link rel="stylesheet" href="academy.css?v=34" />
+  <link rel="stylesheet" href="tutor.css?v=34" />
+  <link rel="stylesheet" href="src/ui/hud.css?v=34" />
   <!-- Installable as its own app (separate from the main Yaver app). -->
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#07090f" />
@@ -24,31 +25,56 @@
   </script>
 </head>
 <body data-view="home">
-  <!-- Home: just Yaver. -->
-  <div class="home-bg" aria-hidden="true"></div>
+  <!-- Home: Yaver in the middle of a heads-up display. The status panel and
+       clock are filled in by src/ui/hud.js. -->
+  <div class="home-bg" aria-hidden="true"><div class="home-radar"></div><div class="home-scan"></div></div>
+  <div class="hud-frame home-only" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <header class="home-head home-only">
+    <img class="home-logo" src="icons/yaver2c.svg" alt="" />
     <div class="home-title">YAVER <span>MARK II</span></div>
     <span class="app-version version"></span>
+    <div class="home-ticker" id="home-ticker">SYSTEMS ONLINE</div>
+    <div class="home-clock"><b id="home-time">--:--</b><span id="home-date"></span></div>
   </header>
-  <button class="hud open-studio home-only" id="open-studio" title="Open the 3D Studio (or say &quot;open the studio&quot;)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z M3.5 7 12 11.5 20.5 7 M12 11.5v10" /></svg>
-    <span>3D Studio</span>
-  </button>
 
-  <button class="hud open-academy home-only" id="open-academy" title="Robotics course and robot simulator (or say &quot;open the course&quot;)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="7" width="12" height="10" rx="2" /><path d="M9 7V4M15 7V4M6 11H3M6 14H3M18 11h3M18 14h3M9 17v3M15 17v3" /><circle cx="10" cy="12" r="1.2" /><circle cx="14" cy="12" r="1.2" /></svg>
-    <span>Robotics Academy</span>
-  </button>
+  <aside class="sys-panel home-only" aria-label="Yaver status">
+    <h2>System status</h2>
+    <dl id="sys-list">
+      <div data-sys="core"><dt>Core</dt><dd>Standby</dd></div>
+      <div data-sys="voice"><dt>Voice</dt><dd>On</dd></div>
+      <div data-sys="vision"><dt>Vision</dt><dd>On</dd></div>
+      <div data-sys="link"><dt>Network</dt><dd>Online</dd></div>
+      <div data-sys="uptime"><dt>Session</dt><dd>00:00</dd></div>
+    </dl>
+    <div class="sys-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </aside>
 
-  <a class="hud open-gym home-only" id="open-gym" href="gym/" title="CaliCoach: calisthenics form coach with the camera (or say &quot;open the gym&quot;)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12" /></svg>
-    <span>CaliCoach</span>
-  </a>
+  <nav class="modules home-only" aria-label="Modules">
+    <h2>Modules</h2>
+    <button class="hud open-studio" id="open-studio" title="Open the 3D Studio (or say &quot;open the studio&quot;)">
+      <i class="mod-n">01</i>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z M3.5 7 12 11.5 20.5 7 M12 11.5v10" /></svg>
+      <span>3D Studio<small>Build in 3D with your hands</small></span>
+    </button>
 
-  <button class="hud open-tutor home-only" id="open-tutor" title="Ask anything: your tutor shows it, and you work on it together (or say &quot;show me how a servo works&quot;)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4M7 12l3-3 2 2 4-4" /></svg>
-    <span>Tutor</span>
-  </button>
+    <button class="hud open-academy" id="open-academy" title="Robotics course and robot simulator (or say &quot;open the course&quot;)">
+      <i class="mod-n">02</i>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="7" width="12" height="10" rx="2" /><path d="M9 7V4M15 7V4M6 11H3M6 14H3M18 11h3M18 14h3M9 17v3M15 17v3" /><circle cx="10" cy="12" r="1.2" /><circle cx="14" cy="12" r="1.2" /></svg>
+      <span>Robotics Academy<small>Lessons, your kit, robot sim</small></span>
+    </button>
+
+    <a class="hud open-gym" id="open-gym" href="gym/" title="CaliCoach: calisthenics form coach with the camera (or say &quot;open the gym&quot;)">
+      <i class="mod-n">03</i>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12" /></svg>
+      <span>CaliCoach<small>Form coach with the camera</small></span>
+    </a>
+
+    <button class="hud open-tutor" id="open-tutor" title="Ask anything: your tutor shows it, and you work on it together (or say &quot;show me how a servo works&quot;)">
+      <i class="mod-n">04</i>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4M7 12l3-3 2 2 4-4" /></svg>
+      <span>Tutor<small>Ask Claude, see it on a board</small></span>
+    </button>
+  </nav>
 
   <!-- The Tutor room: ask anything, Claude shows it on a board (built by src/tutor/tutor.js). -->
   <div id="tutor" class="tutor-only"></div>
@@ -125,6 +151,13 @@
         </div>
       </div>
       <button class="yaver-orb" id="yaver-orb" title="Talk to Yaver (or hold Space)" aria-label="Talk to Yaver">
+        <svg class="orb-hud" viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="oh-ticks" cx="100" cy="100" r="97" />
+          <g class="oh-spin-a"><circle class="oh-seg" cx="100" cy="100" r="88" /></g>
+          <circle class="oh-thin" cx="100" cy="100" r="80" />
+          <g class="oh-spin-b"><circle class="oh-arc" cx="100" cy="100" r="73" /></g>
+          <circle class="oh-fine" cx="100" cy="100" r="64" />
+        </svg>
         <span class="ring r1"></span><span class="ring r2"></span><span class="core"></span>
       </button>
     </div>
@@ -150,6 +183,7 @@
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
     })();
   </script>
-  <script type="module" src="src/app.js?v=33"></script>
+  <script type="module" src="src/app.js?v=34"></script>
+  <script type="module" src="src/ui/hud.js?v=34"></script>
 </body>
 </html>
