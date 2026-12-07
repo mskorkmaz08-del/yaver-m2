@@ -103,16 +103,15 @@ input:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 1px rgba
 .tu-key, .tu-key-row input, .tu-ask input, .tu-key-row button, .tu-ask button { border-radius: 4px; }
 .tu-brain { border-radius: 999px; }
 
-/* ---- The orb in a corner: a small hologram -------------------------------- */
+/* ---- The orb in a corner: a small hologram sphere (src/ui/holo.js) ------ */
 
-.yaver-orb {
-  background: radial-gradient(circle at 50% 50%, rgba(127, 231, 255, 0.25), rgba(0, 10, 22, 0.9) 68%);
-  border: 1px solid rgba(127, 231, 255, 0.4);
-  box-shadow: 0 0 26px rgba(47, 168, 255, 0.4), inset 0 0 16px rgba(127, 231, 255, 0.25);
-}
-.yaver-orb .core { background: radial-gradient(circle, #fff 0, #bff4ff 30%, #7fe7ff 60%, rgba(127, 231, 255, 0) 100%); filter: drop-shadow(0 0 8px #2fa8ff); }
-.yaver-orb .ring { border-color: rgba(127, 231, 255, 0.6); border-top-color: transparent; border-bottom-color: transparent; border-width: 1.5px; }
+.yaver-orb { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+.yaver-orb:hover { background: transparent; box-shadow: none; }
+.yaver-orb .ring, .yaver-orb .core { display: none; }
+.orb-holo { position: absolute; inset: -35%; width: 170%; height: 170%; pointer-events: none; }
+body[data-view="home"] .orb-holo { display: none; }
 .orb-hud { display: none; }
+.yaver[data-voice="off"] .yaver-orb { opacity: 0.7; filter: none; }
 
 /* ---- Home: the hologram room ---------------------------------------------- */
 
@@ -269,3 +268,78 @@ body[data-core="listening"] .sys-bars i { background: var(--ok); }
 }
 .yaver-switch { white-space: nowrap; }
 body:not([data-view="home"]) .yaver-switch { letter-spacing: 0.08em; padding: 4px 10px; }
+
+/* ---- Robotics Academy: a hologram console over a glowing grid table ------ */
+
+.ac-top { padding: 10px 20px 10px 14px; }
+.ac-top .brand { font-size: 15px; }
+.ac-menu, .ac-lesson, .ac-info, .ac-code, .ac-scope, .sim-side, .sim-tabs, .sim-bin { border-color: rgba(127, 231, 255, 0.32); }
+.ac-menu { padding: 20px 20px 24px; }
+.ac-panel h1 { font-size: 26px; font-weight: 200; letter-spacing: 0.08em; text-shadow: var(--text-glow); margin-top: 6px; }
+.ac-panel h2 { font-weight: 500; letter-spacing: 0.04em; font-size: 16px; margin-top: 26px; }
+.ac-panel h2 span { font-size: 10px; color: var(--accent); margin-bottom: 4px; }
+.ac-lead { color: var(--muted); font-weight: 300; }
+.ac-cards { gap: 8px; }
+.ac-card, .ac-menu button.ac-card {
+  position: relative;
+  border-radius: 2px;
+  padding: 11px 12px 11px 10px;
+  border: 1px solid rgba(127, 231, 255, 0.16);
+  border-left: 2px solid rgba(127, 231, 255, 0.55);
+  background: linear-gradient(90deg, rgba(127, 231, 255, 0.09), rgba(127, 231, 255, 0.015));
+  box-shadow: none;
+}
+.ac-card:hover, .ac-card.hand-hover {
+  transform: translateX(4px);
+  border-color: rgba(127, 231, 255, 0.5);
+  border-left-color: #fff;
+  background: linear-gradient(90deg, rgba(127, 231, 255, 0.22), rgba(127, 231, 255, 0.04));
+  box-shadow: 0 0 24px rgba(47, 168, 255, 0.25);
+}
+.ac-card strong { font-weight: 500; font-size: 14px; letter-spacing: 0.02em; }
+.ac-card small { font-weight: 300; }
+.ac-num {
+  border-radius: 0;
+  width: 30px; height: 30px;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  background: rgba(127, 231, 255, 0.18);
+  color: #fff;
+  font-weight: 600;
+  text-shadow: var(--text-glow);
+}
+.ac-card.done .ac-num { background: rgba(90, 255, 190, 0.25); color: var(--ok); }
+.ac-sim-card, .ac-menu .ac-sim-card { border-left-color: var(--ok); background: linear-gradient(90deg, rgba(90, 255, 190, 0.12), rgba(90, 255, 190, 0.02)); }
+.ac-btn { border-radius: 2px; letter-spacing: 0.06em; }
+.ac-btn.primary { background: rgba(127, 231, 255, 0.2); box-shadow: 0 0 16px rgba(47, 168, 255, 0.35); }
+.ac-dot { border-radius: 0; height: 4px; }
+.ac-dot.on { box-shadow: 0 0 8px var(--accent); }
+.ac-hint { letter-spacing: 0.06em; color: rgba(127, 231, 255, 0.6); }
+
+/* ---- Tutor room: a hologram projector and a console beside it ------------- */
+
+#tutor { background: radial-gradient(ellipse 70% 60% at 62% 45%, #001426 0%, #000308 70%); }
+.tu-side { flex-basis: 360px; padding: 18px 18px 16px; gap: 14px; }
+.tu-head { padding-bottom: 12px; border-bottom: 1px solid rgba(127, 231, 255, 0.14); }
+.tu-head .brand { font-size: 14px; }
+.tu-key { background: rgba(0, 10, 22, 0.55); border: 1px solid rgba(255, 209, 102, 0.3); border-left: 2px solid #ffd166; font-weight: 300; }
+.tu-key b, .tu-key strong { font-weight: 600; }
+.tu-title { font-size: 22px; font-weight: 300; letter-spacing: 0.03em; text-shadow: var(--text-glow); }
+.tu-say { font-weight: 300; font-size: 15px; }
+.tu-chip { border-radius: 2px; border: 1px solid rgba(127, 231, 255, 0.18); border-left: 2px solid rgba(127, 231, 255, 0.55); background: linear-gradient(90deg, rgba(127, 231, 255, 0.09), rgba(127, 231, 255, 0.015)); font-weight: 400; }
+.tu-chip::before { content: "◇ "; color: var(--accent); text-shadow: var(--text-glow); }
+.tu-chip:hover { border-left-color: #fff; background: linear-gradient(90deg, rgba(127, 231, 255, 0.2), rgba(127, 231, 255, 0.04)); transform: translateX(3px); }
+.tu-ask input { border-radius: 999px; padding: 10px 16px; background: rgba(0, 10, 22, 0.6); }
+.tu-ask button { border-radius: 999px; padding: 8px 18px; background: rgba(127, 231, 255, 0.18); box-shadow: 0 0 16px rgba(47, 168, 255, 0.3); }
+.tu-stage { background: transparent; border-color: rgba(127, 231, 255, 0.22); }
+.tu-frame { background: #000308; }
+.tu-empty {
+  background:
+    radial-gradient(ellipse 45% 40% at 50% 30%, rgba(47, 168, 255, 0.2), transparent 70%),
+    radial-gradient(ellipse 60% 18% at 50% 100%, rgba(47, 168, 255, 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(127, 231, 255, 0.025) 0 1px, transparent 1px 4px);
+}
+.tu-holo { display: block; width: 100%; height: min(260px, 30vh); margin: -20px auto 4px; pointer-events: none; }
+.tu-empty-in { max-width: 640px; }
+.tu-empty h2 { font-size: 30px; }
+.tu-starters { gap: 10px; }
+.tu-starters .tu-chip { padding: 11px 14px; }
