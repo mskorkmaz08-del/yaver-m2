@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Yaver Mark II</title>
-  <link rel="stylesheet" href="style.css?v=34" />
-  <link rel="stylesheet" href="academy.css?v=34" />
-  <link rel="stylesheet" href="tutor.css?v=34" />
-  <link rel="stylesheet" href="src/ui/hud.css?v=34" />
+  <link rel="stylesheet" href="style.css?v=35" />
+  <link rel="stylesheet" href="academy.css?v=35" />
+  <link rel="stylesheet" href="tutor.css?v=35" />
+  <link rel="stylesheet" href="src/ui/hud.css?v=35" />
   <!-- Installable as its own app (separate from the main Yaver app). -->
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#07090f" />
@@ -27,8 +27,7 @@
 <body data-view="home">
   <!-- Home: Yaver in the middle of a heads-up display. The status panel and
        clock are filled in by src/ui/hud.js. -->
-  <div class="home-bg" aria-hidden="true"><div class="home-radar"></div><div class="home-scan"></div></div>
-  <div class="hud-frame home-only" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="home-bg" aria-hidden="true"><i class="aurora a1"></i><i class="aurora a2"></i><i class="aurora a3"></i><i class="home-stars"></i></div>
   <header class="home-head home-only">
     <img class="home-logo" src="icons/yaver2c.svg" alt="" />
     <div class="home-title">YAVER <span>MARK II</span></div>
@@ -72,7 +71,7 @@
     <button class="hud open-tutor" id="open-tutor" title="Ask anything: your tutor shows it, and you work on it together (or say &quot;show me how a servo works&quot;)">
       <i class="mod-n">04</i>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4M7 12l3-3 2 2 4-4" /></svg>
-      <span>Tutor<small>Ask Claude, see it on a board</small></span>
+      <span>Tutor<small>Ask anything, see it shown</small></span>
     </button>
   </nav>
 
@@ -152,11 +151,14 @@
       </div>
       <button class="yaver-orb" id="yaver-orb" title="Talk to Yaver (or hold Space)" aria-label="Talk to Yaver">
         <svg class="orb-hud" viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="oh-ticks" cx="100" cy="100" r="97" />
-          <g class="oh-spin-a"><circle class="oh-seg" cx="100" cy="100" r="88" /></g>
-          <circle class="oh-thin" cx="100" cy="100" r="80" />
-          <g class="oh-spin-b"><circle class="oh-arc" cx="100" cy="100" r="73" /></g>
-          <circle class="oh-fine" cx="100" cy="100" r="64" />
+          <defs>
+            <linearGradient id="oh-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bff0ff" /><stop offset=".5" stop-color="#4cc9ff" stop-opacity=".5" /><stop offset="1" stop-color="#7b8cff" stop-opacity="0" /></linearGradient>
+            <linearGradient id="oh-g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a99bff" /><stop offset="1" stop-color="#4cc9ff" stop-opacity="0" /></linearGradient>
+          </defs>
+          <circle class="oh-halo" cx="100" cy="100" r="95" />
+          <g class="oh-spin-a"><circle class="oh-seg" cx="100" cy="100" r="90" /></g>
+          <g class="oh-spin-b"><circle class="oh-arc" cx="100" cy="100" r="82" /></g>
+          <circle class="oh-fine" cx="100" cy="100" r="74" />
         </svg>
         <span class="ring r1"></span><span class="ring r2"></span><span class="core"></span>
       </button>
@@ -183,7 +185,7 @@
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
     })();
   </script>
-  <script type="module" src="src/app.js?v=34"></script>
-  <script type="module" src="src/ui/hud.js?v=34"></script>
+  <script type="module" src="src/app.js?v=35"></script>
+  <script type="module" src="src/ui/hud.js?v=35"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ Live at https://mskorkmaz08-del.github.io/yaver-m2/. In Chrome, install it with 
 
 ## Using it
 
-The look is a heads-up display (`src/ui/hud.css`, loaded after the other style sheets, and `src/ui/hud.js`): an arc-reactor orb, a system status panel (Yaver's state, voice, hand camera, network, session time), a modules panel, a clock, and bracketed glass panels on every screen. It only restyles and reads state; it changes no behaviour.
+The look (`src/ui/hud.css`, loaded after the other style sheets, and `src/ui/hud.js`) is frosted glass over a deep, softly lit background: a glowing glass orb with thin light rings, a system status card (Yaver's state, voice, hand camera, network, session time), a modules card, a clock in a glass top bar, and the same glass panels and soft layered glows on every screen. It only restyles and reads state; it changes no behaviour.
 
 
 The app opens on **Yaver's home screen**, a big orb you talk to. To use the **3D Studio**, click the 3D Studio button or say "open the studio". To come back, use the ← button, press Esc, or say "go home". The camera only runs while the Studio is open.
