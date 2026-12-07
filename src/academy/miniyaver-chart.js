@@ -5,9 +5,9 @@
 // The chart is a pin table, not a picture: every wire is one straight
 // horizontal line in its own row, from a pin on the left to a pin on the
 // right, so no two wires can cross or cover each other.
-import { miniPlan } from "./miniyaver-3d.js?v=34";
-import { benchPlan, withBreadboard } from "./bench.js?v=34";
-import { WIRE_COLORS } from "./parts.js?v=34";
+import { miniPlan } from "./miniyaver-3d.js?v=35";
+import { benchPlan, withBreadboard } from "./bench.js?v=35";
+import { WIRE_COLORS } from "./parts.js?v=35";
 
 const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
