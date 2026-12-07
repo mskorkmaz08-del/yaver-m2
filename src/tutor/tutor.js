@@ -135,7 +135,7 @@ function build() {
         <div class="tu-tools">
           <button type="button" class="tu-link tu-undo">Undo last step</button>
           <button type="button" class="tu-link tu-new">New lesson</button>
-          <label class="tu-model" title="Which Claude model teaches (on your Mac or with an API key)">Claude <select name="model"></select></label>
+          <div class="tu-model" title="Which Claude model teaches (on your Mac or with an API key)"><span class="tu-model-name">Claude</span><div class="tu-seg" role="group" aria-label="Claude model"></div><select name="model" aria-label="Claude model"></select></div>
         </div>
       </div>
     </aside>
@@ -175,7 +175,18 @@ function build() {
   for (const m of CLAUDE_MODELS) pick.append(new Option(m.label, m.id));
   pick.value = claudeModel().id;
   pick.title = claudeModel().note;
-  pick.addEventListener("change", () => { setClaudeModel(pick.value); pick.title = claudeModel().note; });
+  // The choice shows as three buttons; the select underneath keeps the value.
+  const seg = $(".tu-seg");
+  seg.innerHTML = CLAUDE_MODELS.map((m) => `<button type="button" data-model="${m.id}" title="${m.note}">${m.label}</button>`).join("");
+  const showPick = () => { for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.model === pick.value)); };
+  seg.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-model]");
+    if (!b) return;
+    pick.value = b.dataset.model;
+    pick.dispatchEvent(new Event("change"));
+  });
+  pick.addEventListener("change", () => { setClaudeModel(pick.value); pick.title = claudeModel().note; showPick(); });
+  showPick();
   el.brain.addEventListener("click", () => { el.key.hidden = !el.key.hidden; showKey(); });
   $(".tu-cmd").textContent = BRIDGE_CMD;
   $(".tu-download").href = MAC_APP_URL;
