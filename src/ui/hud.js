@@ -1,7 +1,9 @@
-// The home screen's heads-up display: the clock, the system status panel and
-// the ticker. It only reads what the assistant already shows (its state, the
+// The home screen's hologram display: the clock, the system status panel,
+// the ticker and the hologram (holo.js). It only reads what the assistant already shows (its state, the
 // Voice and Hand camera switches, the network), so it never changes how
 // anything works.
+
+import "./holo.js?v=35";
 
 const $ = (id) => document.getElementById(id);
 const yaver = $("yaver");
@@ -35,6 +37,8 @@ function update() {
     ticker.dataset.state = state;
   }
   document.body.dataset.core = state;
+  const orb = $("yaver-orb");
+  if (orb) orb.dataset.label = (voiceOn ? CORE[state] || state : "Voice off").toUpperCase();
 }
 
 const pad = (n) => String(n).padStart(2, "0");

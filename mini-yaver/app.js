@@ -17,9 +17,9 @@
 // From the Uno: HELLO, TALK, STOP, CLAP2, RING/DONE/SNOOZE <id>, ALM ... ALMEND, SLEEP 0|1,
 //   V (room for 64 more sound bytes), VE (the voice has finished), VN (can't talk now),
 //   MIC then the recording (8000 bytes a second, 1-255) ended by a 0 byte, then ME 1|0 (heard talking or not)
-import { geminiSettings, saveKey } from "../src/assistant/keys.js?v=34";
-import { pickChatModel } from "../src/assistant/gemini.js?v=34";
-import { Speaker } from "../src/assistant/voice.js?v=34";
+import { geminiSettings, saveKey } from "../src/assistant/keys.js?v=35";
+import { pickChatModel } from "../src/assistant/gemini.js?v=35";
+import { Speaker } from "../src/assistant/voice.js?v=35";
 
 const API = "https://generativelanguage.googleapis.com/v1beta";
 const $ = (id) => document.getElementById(id);

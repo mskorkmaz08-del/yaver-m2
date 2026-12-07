@@ -1,289 +1,209 @@
-/* Yaver Mark II's high-tech look: a heads-up display over every screen.
-   Loaded after style.css, academy.css and tutor.css, so it only restyles;
-   layout and behaviour stay in those files. */
+/* Yaver Mark II's look: a hologram in a dark room. Cyan light, thin type,
+   translucent cards that float and tilt, and Yaver as a sphere of points
+   (drawn by src/ui/holo.js). Loaded after style.css, academy.css and
+   tutor.css, so it only restyles; layout and behaviour stay in those files. */
 
 :root {
-  --bg: #04070d;
-  --panel: rgba(8, 16, 28, 0.78);
-  --line: rgba(110, 205, 255, 0.22);
-  --line-hot: rgba(110, 205, 255, 0.55);
-  --text: #dcecfb;
-  --muted: #7d93ad;
-  --accent: #4cc9ff;
-  --accent-2: #8fe3ff;
-  --ok: #3ef0b4;
+  --bg: #000308;
+  --panel: rgba(8, 24, 40, 0.55);
+  --line: rgba(127, 231, 255, 0.3);
+  --text: #e9fbff;
+  --muted: #6d93aa;
+  --accent: #7fe7ff;
+  --accent-2: #2fa8ff;
+  --ok: #5affbe;
   --warn: #ffd166;
-  --bad: #ff6b81;
-  --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
-  --glow: 0 0 18px rgba(76, 201, 255, 0.25);
-  /* Corner brackets drawn with backgrounds, so no pseudo-elements are used. */
-  --brackets:
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) left top / 12px 1.5px no-repeat,
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) left top / 1.5px 12px no-repeat,
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) right top / 12px 1.5px no-repeat,
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) right top / 1.5px 12px no-repeat,
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) left bottom / 12px 1.5px no-repeat,
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) left bottom / 1.5px 12px no-repeat,
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) right bottom / 12px 1.5px no-repeat,
-    linear-gradient(var(--bk, var(--accent)), var(--bk, var(--accent))) right bottom / 1.5px 12px no-repeat;
-  --glass: linear-gradient(180deg, rgba(14, 30, 50, 0.82), rgba(6, 12, 22, 0.88));
+  --bad: #ff7a8f;
+  --font: "Exo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  /* A hologram card: light falling through it, faint scanlines, a cyan rim. */
+  --holo:
+    repeating-linear-gradient(180deg, rgba(127, 231, 255, 0.045) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, rgba(127, 231, 255, 0.13), rgba(127, 231, 255, 0.025) 55%, rgba(47, 168, 255, 0.06)),
+    rgba(0, 10, 22, 0.62);
+  --holo-glow: 0 0 0 1px rgba(127, 231, 255, 0.06), 0 0 28px rgba(47, 168, 255, 0.2), inset 0 0 22px rgba(127, 231, 255, 0.07);
+  --text-glow: 0 0 12px rgba(47, 168, 255, 0.8);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-html, body { background: var(--bg); -webkit-font-smoothing: antialiased; }
-::selection { background: rgba(76, 201, 255, 0.35); }
+html, body { background: var(--bg); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+::selection { background: rgba(127, 231, 255, 0.3); }
+:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+* { scrollbar-width: thin; scrollbar-color: rgba(127, 231, 255, 0.3) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(127, 231, 255, 0.25); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
 
-/* ---- Panels and controls, on every screen ---------------------------------- */
+/* ---- Hologram cards, on every screen ----------------------------------- */
 
 .hud {
-  background: var(--glass);
-  border-color: var(--line);
+  background: var(--holo);
+  border: 1px solid var(--line);
   border-radius: 4px;
-  box-shadow: inset 0 1px 0 rgba(150, 225, 255, 0.07), 0 12px 40px rgba(0, 0, 0, 0.45);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: var(--holo-glow);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
-/* Big panels get the bracketed corners. */
-.hud-top, .help-panel, .shelf, .toolbar, .ac-panel, .ac-top, .tu-side, .sys-panel, .modules, .yaver-key {
-  background: var(--brackets), var(--glass);
+.hud-top, .ac-top, .toolbar, .help-button { border-radius: 999px; }
+
+button {
+  border-radius: 4px;
+  font-family: var(--font);
+  background: rgba(127, 231, 255, 0.07);
+  border-color: rgba(127, 231, 255, 0.28);
+  transition: background 0.2s var(--ease), border-color 0.2s, box-shadow 0.25s var(--ease), color 0.2s;
 }
+button:hover { background: rgba(127, 231, 255, 0.16); border-color: var(--accent); box-shadow: 0 0 18px rgba(47, 168, 255, 0.35), inset 0 0 10px rgba(127, 231, 255, 0.12); }
+button.active { background: rgba(127, 231, 255, 0.22); border-color: var(--accent); box-shadow: 0 0 18px rgba(47, 168, 255, 0.4); }
+input { font-family: var(--font); transition: border-color 0.2s, box-shadow 0.25s; }
+input:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 1px rgba(127, 231, 255, 0.3), 0 0 22px rgba(47, 168, 255, 0.3); }
 
-button { border-radius: 4px; transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, color 0.15s; }
-button:hover { box-shadow: var(--glow); }
-button.active { box-shadow: inset 0 0 12px rgba(76, 201, 255, 0.25); }
-input:focus { box-shadow: 0 0 0 1px var(--accent), var(--glow); }
+/* Titles: thin, wide, lit from inside. */
+.brand { font-weight: 300; letter-spacing: 0.42em; color: var(--text); text-shadow: var(--text-glow); }
+.version { color: var(--accent); opacity: 0.65; letter-spacing: 0.1em; font-weight: 500; }
+.ac-panel h1, .tu-title { font-weight: 500; letter-spacing: 0.02em; }
+.ac-panel h2 span, .ac-panel h3, .help-panel h2 { letter-spacing: 0.3em; font-weight: 500; text-shadow: var(--text-glow); }
 
-/* Titles in the top bars: a monospace instrument look. */
-.brand, .home-title {
-  font-family: var(--mono);
-  font-weight: 600;
-  letter-spacing: 0.32em;
-  text-shadow: 0 0 14px rgba(76, 201, 255, 0.55);
-}
-.version, .status, .ac-status, .ac-hint { font-family: var(--mono); letter-spacing: 0.04em; }
-.version { color: var(--accent); opacity: 0.6; }
-.ac-panel h2 span, .ac-panel h3, .help-panel h2 { font-family: var(--mono); letter-spacing: 0.18em; }
-
-.tile { border-radius: 3px; }
-.tile.hot { box-shadow: var(--glow); }
-.swatch { border-radius: 50%; box-shadow: 0 0 10px rgba(255, 255, 255, 0.08); }
-.trash.hot { box-shadow: 0 0 24px rgba(255, 107, 129, 0.45); }
+/* Studio pieces. */
+.tile { border-radius: 4px; }
+.tile.hot { box-shadow: 0 0 22px rgba(47, 168, 255, 0.5); background: rgba(127, 231, 255, 0.18); }
+.swatch { border: 0; }
+.swatch:hover, .swatch.active { box-shadow: 0 0 0 2px #000308, 0 0 0 3px var(--accent), 0 0 16px rgba(127, 231, 255, 0.6); }
+.trash.hot { box-shadow: 0 0 30px rgba(255, 122, 143, 0.5); }
+.help-q { background: rgba(127, 231, 255, 0.2); color: #fff; text-shadow: var(--text-glow); }
+.hand-icon { background: rgba(127, 231, 255, 0.05); border-radius: 4px; }
 
 /* Yaver's chat and switches. */
-.yaver-log p { border-radius: 3px; background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.yaver-log p.msg-yaver { border-left: 2px solid var(--accent); box-shadow: -6px 0 18px -10px rgba(76, 201, 255, 0.8); }
-.yaver-log p.msg-you { border-right: 2px solid rgba(220, 236, 251, 0.35); }
-.yaver-form { border-radius: 4px; }
-.yaver-switch { border-radius: 3px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10px; }
-.yaver-switch b { color: var(--ok); text-shadow: 0 0 8px rgba(62, 240, 180, 0.6); }
-.yaver-meta { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.02em; }
-.yaver-key input, .yaver-key-actions button { border-radius: 4px; }
+.yaver-log p { border-radius: 4px; background: var(--holo); box-shadow: var(--holo-glow); }
+.yaver-log p.msg-yaver { border-color: rgba(127, 231, 255, 0.45); }
+.yaver-log p.msg-you { border-color: rgba(127, 231, 255, 0.15); color: var(--muted); }
+.yaver-form { border-radius: 999px; }
+.yaver-form input { padding-left: 20px !important; padding-right: 20px !important; }
+.yaver-switch {
+  border-radius: 999px; padding: 5px 12px; font-size: 10.5px; font-weight: 500;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  background: rgba(0, 10, 22, 0.6); border: 1px solid rgba(127, 231, 255, 0.3);
+}
+.yaver-switch b { color: var(--ok); text-shadow: 0 0 8px rgba(90, 255, 190, 0.7); }
+.yaver-switch[aria-pressed="false"] { border-color: rgba(127, 231, 255, 0.12); }
+.yaver-meta { font-size: 11.5px; color: var(--muted); letter-spacing: 0.02em; }
+.yaver-key input { border-radius: 4px; }
+.yaver-key-actions button { border-radius: 999px; }
 
-/* The Tutor keeps its gold, the Academy and Studio their blue. */
-.tu-side { border-color: rgba(255, 209, 102, 0.25); --bk: #ffd166; }
+/* The Tutor keeps its gold for Claude. */
+.tu-head .brand span { color: #ffd166; text-shadow: 0 0 12px rgba(255, 209, 102, 0.7); }
+.tu-stage { border-radius: 6px; border: 1px solid var(--line); box-shadow: var(--holo-glow); }
 .tu-empty {
   background:
-    radial-gradient(ellipse at 50% 40%, rgba(76, 201, 255, 0.12), transparent 60%),
-    linear-gradient(rgba(76, 201, 255, 0.035) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(90deg, rgba(76, 201, 255, 0.035) 1px, transparent 1px) 0 0 / 32px 32px;
+    radial-gradient(ellipse 50% 45% at 50% 40%, rgba(47, 168, 255, 0.16), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(127, 231, 255, 0.03) 0 1px, transparent 1px 4px);
 }
-.tu-stage { border-radius: 4px; box-shadow: 0 0 0 1px rgba(76, 201, 255, 0.08), 0 20px 60px rgba(0, 0, 0, 0.5); }
-.tu-chip { border-radius: 3px; }
-.tu-chip:hover { box-shadow: var(--glow); }
-.tu-empty h2 { font-weight: 300; letter-spacing: 0.02em; text-shadow: 0 0 24px rgba(76, 201, 255, 0.35); }
-.tu-key-row input, .tu-ask input, .tu-key-row button, .tu-ask button, .tu-key, .tu-key button.tu-copy, .tu-key button.tu-check { border-radius: 4px; }
-.tu-brain { border-radius: 3px; font-family: var(--mono); letter-spacing: 0.04em; }
+.tu-empty h2 { font-weight: 200; font-size: 32px; letter-spacing: 0.04em; text-shadow: var(--text-glow); }
+.tu-chip { border-radius: 4px; background: rgba(127, 231, 255, 0.06); }
+.tu-chip:hover { box-shadow: 0 0 18px rgba(47, 168, 255, 0.35); }
+.tu-key, .tu-key-row input, .tu-ask input, .tu-key-row button, .tu-ask button { border-radius: 4px; }
+.tu-brain { border-radius: 999px; }
 
-/* ---- The orb: an arc reactor --------------------------------------------- */
+/* ---- The orb in a corner: a small hologram sphere (src/ui/holo.js) ------ */
 
-.yaver-orb { overflow: visible; }
-.orb-hud {
-  position: absolute;
-  inset: -14%;
-  width: 128%;
-  height: 128%;
-  pointer-events: none;
-  color: var(--accent);
-  fill: none;
-  stroke: currentColor;
-  transition: color 0.3s;
-}
-.orb-hud circle { transform-origin: 100px 100px; }
-.oh-ticks { stroke-width: 5; stroke-dasharray: 1 4.08; opacity: 0.45; }
-.oh-seg { stroke-width: 3; stroke-dasharray: 46 9.3; opacity: 0.55; }
-.oh-thin { stroke-width: 0.6; opacity: 0.35; }
-.oh-arc { stroke-width: 2; stroke-dasharray: 80 34.7; opacity: 0.8; stroke-linecap: round; filter: drop-shadow(0 0 3px currentColor); }
-.oh-fine { stroke-width: 3; stroke-dasharray: 0.6 2.75; opacity: 0.3; }
-.oh-spin-a, .oh-spin-b { transform-origin: 100px 100px; }
-.yaver .oh-spin-a { animation: yaver-spin 40s linear infinite; }
-.yaver .oh-spin-b { animation: yaver-spin 22s linear infinite reverse; }
-.yaver[data-state="thinking"] .oh-spin-a { animation-duration: 3s; }
-.yaver[data-state="thinking"] .oh-spin-b { animation-duration: 1.6s; }
-.yaver[data-state="listening"] .orb-hud { color: var(--ok); }
-.yaver[data-state="speaking"] .orb-hud { animation: orb-breathe 0.9s ease-in-out infinite; }
-@keyframes orb-breathe { 50% { transform: scale(1.04); opacity: 0.85; } }
-/* In a corner the orb stays small, so only its inner arcs show. */
-body:not([data-view="home"]) .oh-ticks,
-body:not([data-view="home"]) .oh-fine,
-body:not([data-view="home"]) .oh-thin { display: none; }
+.yaver-orb { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+.yaver-orb:hover { background: transparent; box-shadow: none; }
+.yaver-orb .ring, .yaver-orb .core { display: none; }
+.orb-holo { position: absolute; inset: -35%; width: 170%; height: 170%; pointer-events: none; }
+body[data-view="home"] .orb-holo { display: none; }
+.orb-hud { display: none; }
+.yaver[data-voice="off"] .yaver-orb { opacity: 0.7; filter: none; }
 
-/* ---- Home: the heads-up display ------------------------------------------ */
+/* ---- Home: the hologram room ---------------------------------------------- */
 
 .home-bg {
-  overflow: hidden;
   background:
-    radial-gradient(circle at 50% 45%, rgba(47, 155, 255, 0.2), transparent 40%),
-    radial-gradient(ellipse at 50% 120%, rgba(30, 90, 160, 0.25), transparent 55%),
-    repeating-radial-gradient(circle at 50% 45%, rgba(76, 201, 255, 0.05) 0 1px, transparent 1px 72px),
-    linear-gradient(rgba(76, 201, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
-    linear-gradient(90deg, rgba(76, 201, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
-    var(--bg);
+    radial-gradient(circle at 50% 42%, rgba(47, 168, 255, 0.2), transparent 36%),
+    radial-gradient(ellipse 70% 30% at 50% 105%, rgba(47, 168, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 50%, #001020 0%, #000308 70%);
 }
-/* A radar sweep turning slowly around Yaver. */
-.home-radar {
+.holo-beam, .holo-base { display: none; }
+#holo-cloud { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* At home the orb button is invisible: the hologram is drawn around it, and
+   clicking the sphere's heart still talks to Yaver. */
+body[data-view="home"] .yaver-orb {
+  --orb: min(150px, 21vh);
+  width: var(--orb);
+  height: var(--orb);
+  margin: calc(var(--orb) * 0.7) 0 calc(var(--orb) * 0.62);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+body[data-view="home"] .yaver-orb .ring,
+body[data-view="home"] .yaver-orb .core { display: none; }
+body[data-view="home"] .yaver-orb::after {
+  content: attr(data-label);
   position: absolute;
   left: 50%;
-  top: 45%;
-  width: 150vmax;
-  height: 150vmax;
-  margin: -75vmax 0 0 -75vmax;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(76, 201, 255, 0.08), rgba(76, 201, 255, 0) 60deg, transparent 358deg, rgba(76, 201, 255, 0.08));
-  -webkit-mask-image: radial-gradient(circle, transparent 7%, #000 9%, #000 30%, transparent 46%);
-  mask-image: radial-gradient(circle, transparent 7%, #000 9%, #000 30%, transparent 46%);
-  animation: yaver-spin 14s linear infinite;
-}
-/* A faint scan line drifting down the screen. */
-.home-scan {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -20vh;
-  height: 20vh;
-  background: linear-gradient(transparent, rgba(76, 201, 255, 0.035) 90%, rgba(143, 227, 255, 0.09) 99.5%, transparent);
-  animation: home-scan 9s linear infinite;
-}
-@keyframes home-scan { to { transform: translateY(140vh); } }
-body[data-view="home"] .home-bg::after {
-  /* Fine scanlines, like a display. */
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.18) 2px 3px);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 600 12px/1 var(--font);
+  letter-spacing: 0.6em;
+  margin-left: 0.3em;
+  color: #fff;
+  text-shadow: 0 0 10px #2fa8ff, 0 0 24px #2fa8ff;
+  white-space: nowrap;
   pointer-events: none;
 }
+body[data-view="home"] .yaver[data-state="listening"] .yaver-orb::after { text-shadow: 0 0 10px #22c98d, 0 0 24px #22c98d; }
+body[data-view="home"] .yaver-log p { font-size: 15px; font-weight: 300; }
+body[data-view="home"] .yaver-form { background: rgba(0, 10, 22, 0.6); border-color: rgba(127, 231, 255, 0.4); box-shadow: 0 0 30px rgba(47, 168, 255, 0.22); }
+body[data-view="home"] .yaver-form input { font-size: 16px; font-weight: 300; padding-top: 13px !important; padding-bottom: 13px !important; }
 
-/* Corner brackets framing the whole screen. */
-.hud-frame { position: fixed; inset: 10px; pointer-events: none; }
-.hud-frame i { position: absolute; width: 36px; height: 36px; border: 0 solid rgba(76, 201, 255, 0.5); }
-.hud-frame i:nth-child(1) { left: 0; top: 0; border-width: 1.5px 0 0 1.5px; }
-.hud-frame i:nth-child(2) { right: 0; top: 0; border-width: 1.5px 1.5px 0 0; }
-.hud-frame i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 1.5px 1.5px; }
-.hud-frame i:nth-child(4) { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0; }
+/* Top: the name on the left, the clock on the right, no box. */
+.home-head { top: 26px; left: 34px; right: 34px; align-items: flex-start; gap: 20px; }
+.home-title { font: 700 32px/1 var(--font); letter-spacing: 0.5em; color: var(--text); text-shadow: var(--text-glow); }
+.home-title > span { font-weight: 200; letter-spacing: 0.3em; color: var(--accent); }
+.home-title small { display: flex; align-items: center; gap: 10px; margin-top: 9px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.55em; color: var(--accent); text-transform: uppercase; text-shadow: none; }
+.home-title .version { letter-spacing: 0.1em; font-size: 10px; padding: 1px 7px; border: 1px solid rgba(127, 231, 255, 0.3); border-radius: 999px; text-transform: none; }
+.home-ticker { flex: 1; margin-top: 8px; text-align: center; font-size: 11px; font-weight: 500; letter-spacing: 0.5em; text-transform: uppercase; color: var(--muted); }
+.home-ticker::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 12px 1px 0; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: holo-blink 2s ease-in-out infinite; }
+.home-ticker[data-state="thinking"]::before { background: #b4c8ff; box-shadow: 0 0 10px #b4c8ff; animation-duration: 0.6s; }
+.home-ticker[data-state="speaking"]::before { background: var(--accent); box-shadow: 0 0 10px var(--accent); animation-duration: 0.8s; }
+@keyframes holo-blink { 50% { opacity: 0.3; } }
+.home-clock { display: flex; flex-direction: column; align-items: flex-end; }
+.home-clock b { font: 200 40px/1 var(--font); color: var(--text); text-shadow: var(--text-glow); font-variant-numeric: tabular-nums; }
+.home-clock span { margin-top: 7px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.4em; color: var(--muted); }
 
-/* Top bar: logo, name, what Yaver is doing, the clock. */
-.home-head {
-  top: 22px;
-  left: 30px;
-  right: 30px;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid transparent;
-  border-image: linear-gradient(90deg, rgba(76, 201, 255, 0.5), rgba(76, 201, 255, 0.08) 40%, rgba(76, 201, 255, 0.08) 60%, rgba(76, 201, 255, 0.5)) 1;
-}
-.home-logo { width: 30px; height: 30px; filter: drop-shadow(0 0 8px rgba(76, 201, 255, 0.6)); }
-.home-title { font-size: 15px; }
-.home-title span { color: var(--accent-2); opacity: 0.7; font-weight: 300; text-shadow: none; }
-.home-ticker {
-  flex: 1;
-  text-align: center;
-  font: 10.5px/1 var(--mono);
-  letter-spacing: 0.4em;
-  text-transform: uppercase;
-  color: var(--ok);
-  text-shadow: 0 0 10px rgba(62, 240, 180, 0.5);
-}
-.home-ticker::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 12px 1px 0;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 8px currentColor;
-  animation: blink 1.6s steps(2, jump-none) infinite;
-}
-.home-ticker[data-state="listening"] { color: var(--ok); }
-.home-ticker[data-state="thinking"] { color: var(--warn); text-shadow: 0 0 10px rgba(255, 209, 102, 0.5); }
-.home-ticker[data-state="speaking"] { color: var(--accent); text-shadow: 0 0 10px rgba(76, 201, 255, 0.6); }
-@keyframes blink { 50% { opacity: 0.2; } }
-.home-clock { display: flex; flex-direction: column; align-items: flex-end; font-family: var(--mono); line-height: 1.15; }
-.home-clock b { font-size: 20px; font-weight: 300; letter-spacing: 0.08em; color: var(--text); text-shadow: 0 0 12px rgba(76, 201, 255, 0.5); }
-.home-clock span { font-size: 9.5px; letter-spacing: 0.3em; color: var(--muted); }
-
-/* Status panel, left. */
-.sys-panel {
+/* Floating, tilted hologram cards. */
+.sys-panel, .modules {
   position: fixed;
-  left: 30px;
   top: 50%;
-  transform: translateY(-50%);
-  width: 220px;
-  padding: 16px 18px 14px;
-  border: 1px solid var(--line);
+  padding: 16px 18px;
+  border: 1px solid rgba(127, 231, 255, 0.35);
   border-radius: 4px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  font-family: var(--mono);
+  background: var(--holo);
+  box-shadow: var(--holo-glow);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: holo-float 7s ease-in-out infinite;
 }
-.sys-panel h2, .modules h2 {
-  margin: 0 0 12px;
-  font: 600 10px/1 var(--mono);
-  letter-spacing: 0.35em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.sys-panel dl { margin: 0; display: grid; gap: 9px; }
-.sys-panel dl > div { display: flex; align-items: center; gap: 8px; font-size: 11px; }
-.sys-panel dt { color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; flex: 1; }
-.sys-panel dt::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 8px; background: var(--ok); box-shadow: 0 0 6px var(--ok); vertical-align: 1px; }
-.sys-panel dd { margin: 0; color: var(--text); letter-spacing: 0.08em; text-transform: uppercase; }
-.sys-panel [data-level="live"] dt::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: blink 0.6s steps(2, jump-none) infinite; }
-.sys-panel [data-level="live"] dd { color: var(--accent); }
-.sys-panel [data-level="off"] dt::before { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
-.sys-panel [data-level="off"] dd { color: var(--bad); }
-/* A small level meter; it dances while Yaver listens or talks. */
-.sys-bars { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
-.sys-bars i { flex: 1; height: 15%; background: linear-gradient(var(--accent-2), var(--accent)); opacity: 0.55; transition: height 0.3s; }
-body[data-core="listening"] .sys-bars i,
-body[data-core="speaking"] .sys-bars i,
-body[data-core="thinking"] .sys-bars i { animation: bar 0.8s ease-in-out infinite alternate; opacity: 0.9; }
+.sys-panel { left: 6vw; width: 236px; transform: translateY(-62%) perspective(900px) rotateY(16deg); }
+.modules { right: 5vw; width: 290px; transform: translateY(-55%) perspective(900px) rotateY(-16deg); display: flex; flex-direction: column; gap: 2px; z-index: 2; animation: none; }
+@keyframes holo-float { 50% { translate: 0 -10px; } }
+.sys-panel h2, .modules h2 { margin: 0 0 10px; font: 500 10.5px/1 var(--font); letter-spacing: 0.5em; text-transform: uppercase; color: var(--accent); }
+.sys-panel dl { margin: 0; display: grid; }
+.sys-panel dl > div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(127, 231, 255, 0.1); font-size: 14px; }
+.sys-panel dt { color: var(--muted); }
+.sys-panel dd { margin: 0; color: var(--accent); font-weight: 500; text-shadow: 0 0 8px rgba(47, 168, 255, 0.8); font-variant-numeric: tabular-nums; }
+.sys-panel [data-level="live"] dd { color: #fff; }
+.sys-panel [data-level="off"] dd { color: var(--bad); text-shadow: 0 0 8px rgba(255, 122, 143, 0.6); }
+/* A small signal trace that comes alive while Yaver listens or talks. */
+.sys-bars { display: flex; align-items: center; gap: 2px; height: 28px; margin-top: 12px; }
+.sys-bars i { flex: 1; height: 2px; background: var(--accent); box-shadow: 0 0 6px var(--accent-2); opacity: 0.5; }
+body[data-core="listening"] .sys-bars i, body[data-core="speaking"] .sys-bars i, body[data-core="thinking"] .sys-bars i { animation: holo-bar 0.7s ease-in-out infinite alternate; opacity: 1; }
 body[data-core="listening"] .sys-bars i { background: var(--ok); }
-.sys-bars i:nth-child(odd) { height: 28%; }
-.sys-bars i:nth-child(3n + 2) { height: 45%; }
 .sys-bars i:nth-child(3n) { animation-delay: -0.3s !important; }
-.sys-bars i:nth-child(3n + 1) { animation-delay: -0.55s !important; animation-duration: 0.6s !important; }
-.sys-bars i:nth-child(4n) { animation-delay: -0.15s !important; animation-duration: 1s !important; }
-@keyframes bar { from { height: 12%; } to { height: 100%; } }
+.sys-bars i:nth-child(3n + 1) { animation-delay: -0.5s !important; animation-duration: 0.5s !important; }
+.sys-bars i:nth-child(4n) { animation-delay: -0.15s !important; animation-duration: 0.9s !important; }
+@keyframes holo-bar { from { height: 2px; } to { height: 24px; } }
 
-/* Modules, right. */
-.modules {
-  position: fixed;
-  right: 30px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 270px;
-  padding: 16px 14px 14px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  z-index: 2;
-}
-.modules h2 { margin-left: 4px; }
 .modules .hud {
   position: relative;
   inset: auto;
@@ -291,73 +211,142 @@ body[data-core="listening"] .sys-bars i { background: var(--ok); }
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 3px;
-  background: rgba(76, 201, 255, 0.05);
-  border: 1px solid rgba(76, 201, 255, 0.16);
+  padding: 10px 8px;
+  border: 0;
+  border-bottom: 1px solid rgba(127, 231, 255, 0.1);
+  border-radius: 0;
+  background: none;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: var(--text);
+  font: inherit;
   text-align: left;
   text-decoration: none;
-  font: inherit;
   cursor: pointer;
+  transition: background 0.2s var(--ease), padding 0.25s var(--ease);
 }
-.modules .hud:hover, .modules .hud:focus-visible {
-  background: linear-gradient(90deg, rgba(76, 201, 255, 0.18), rgba(76, 201, 255, 0.04));
-  border-color: var(--accent);
-  box-shadow: var(--glow);
-  outline: none;
-}
-.modules .hud svg { width: 22px; height: 22px; flex: none; filter: drop-shadow(0 0 4px rgba(76, 201, 255, 0.6)); }
-.modules .hud span { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; font-weight: 600; letter-spacing: 0.02em; }
-.modules .hud small { font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
-.mod-n { font: normal 10px/1 var(--mono); color: var(--accent); opacity: 0.7; letter-spacing: 0.05em; }
-.modules .open-tutor { border-color: rgba(255, 209, 102, 0.3); }
-.modules .open-tutor .mod-n { color: var(--warn); }
-.modules .open-tutor:hover { background: linear-gradient(90deg, rgba(255, 209, 102, 0.16), rgba(255, 209, 102, 0.03)); border-color: var(--warn); box-shadow: 0 0 18px rgba(255, 209, 102, 0.2); }
+.modules .hud:last-child { border-bottom: 0; }
+.modules .hud:hover, .modules .hud:focus-visible { background: rgba(127, 231, 255, 0.14); padding-left: 14px; box-shadow: none; outline: none; }
+.modules .hud svg { width: 26px; height: 26px; flex: none; stroke: var(--accent); filter: drop-shadow(0 0 6px var(--accent-2)); }
+.modules .hud span { display: flex; flex-direction: column; gap: 1px; font-size: 15px; font-weight: 500; letter-spacing: 0.06em; }
+.modules .hud small { font-size: 12.5px; font-weight: 300; letter-spacing: 0; color: var(--muted); }
+.mod-n { display: none; }
+.modules .open-tutor svg { stroke: #ffd166; filter: drop-shadow(0 0 6px rgba(255, 209, 102, 0.8)); }
 
-/* Yaver himself, in the middle. */
-body[data-view="home"] .yaver-orb {
-  width: min(230px, 34vh);
-  height: min(230px, 34vh);
-  margin: min(36px, 5vh) 0 min(30px, 4.5vh);
-  background: radial-gradient(circle at 50% 45%, rgba(76, 201, 255, 0.28), rgba(4, 10, 20, 0.95) 66%);
-  box-shadow: 0 0 120px rgba(76, 201, 255, 0.28), inset 0 0 50px rgba(76, 201, 255, 0.22);
-  border-color: rgba(110, 205, 255, 0.35);
-}
-body[data-view="home"] .yaver-orb:hover { box-shadow: 0 0 150px rgba(76, 201, 255, 0.4), inset 0 0 60px rgba(76, 201, 255, 0.3); }
-body[data-view="home"] .yaver-log p { font-size: 14.5px; }
-body[data-view="home"] .yaver-form input { font-family: var(--mono); font-size: 13.5px; letter-spacing: 0.03em; }
-body[data-view="home"] .yaver-form { background: var(--brackets), var(--glass); }
-
-/* Narrower windows: modules become a row at the top, the status panel hides. */
-@media (max-width: 1080px) {
+/* Narrower windows: the cards stop tilting and sit in a row. */
+@media (max-width: 1100px) {
   .sys-panel { display: none; }
   .modules {
-    top: 78px;
-    left: 30px;
-    right: 30px;
+    top: 100px;
+    left: 20px;
+    right: 20px;
     width: auto;
     transform: none;
+    animation: none;
     flex-direction: row;
-    padding: 8px;
+    flex-wrap: wrap;
+    padding: 6px;
+    border-radius: 999px;
   }
   .modules h2, .modules .hud small { display: none; }
-  .modules .hud { padding: 8px 10px; gap: 8px; }
-  .modules .hud span { font-size: 12.5px; }
+  .modules .hud { flex: 1 1 0; justify-content: center; border: 0; border-radius: 999px; padding: 6px 10px; }
+  .modules .hud:hover { padding-left: 10px; }
+  .modules .hud span { font-size: 13px; }
+  .modules .hud svg { width: 20px; height: 20px; }
 }
 @media (max-width: 640px) {
   .home-ticker, .home-clock span { display: none; }
-  .modules { flex-wrap: wrap; }
+  .home-title { font-size: 24px; }
+  .home-clock b { font-size: 28px; }
+  .modules { border-radius: 8px; }
   .modules .hud { flex: 1 1 40%; }
-  .mod-n { display: none; }
-}
-@media (max-height: 640px) {
-  .home-scan { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-radar, .home-scan, .sys-bars i, .home-ticker::before, .orb-hud, .oh-spin-a, .oh-spin-b { animation: none !important; }
+  .sys-panel, .modules, .sys-bars i, .home-ticker::before { animation: none !important; }
 }
+.yaver-switch { white-space: nowrap; }
+body:not([data-view="home"]) .yaver-switch { letter-spacing: 0.08em; padding: 4px 10px; }
+
+/* ---- Robotics Academy: a hologram console over a glowing grid table ------ */
+
+.ac-top { padding: 10px 20px 10px 14px; }
+.ac-top .brand { font-size: 15px; }
+.ac-menu, .ac-lesson, .ac-info, .ac-code, .ac-scope, .sim-side, .sim-tabs, .sim-bin { border-color: rgba(127, 231, 255, 0.32); }
+.ac-menu { padding: 20px 20px 24px; }
+.ac-panel h1 { font-size: 26px; font-weight: 200; letter-spacing: 0.08em; text-shadow: var(--text-glow); margin-top: 6px; }
+.ac-panel h2 { font-weight: 500; letter-spacing: 0.04em; font-size: 16px; margin-top: 26px; }
+.ac-panel h2 span { font-size: 10px; color: var(--accent); margin-bottom: 4px; }
+.ac-lead { color: var(--muted); font-weight: 300; }
+.ac-cards { gap: 8px; }
+.ac-card, .ac-menu button.ac-card {
+  position: relative;
+  border-radius: 2px;
+  padding: 11px 12px 11px 10px;
+  border: 1px solid rgba(127, 231, 255, 0.16);
+  border-left: 2px solid rgba(127, 231, 255, 0.55);
+  background: linear-gradient(90deg, rgba(127, 231, 255, 0.09), rgba(127, 231, 255, 0.015));
+  box-shadow: none;
+}
+.ac-card:hover, .ac-card.hand-hover {
+  transform: translateX(4px);
+  border-color: rgba(127, 231, 255, 0.5);
+  border-left-color: #fff;
+  background: linear-gradient(90deg, rgba(127, 231, 255, 0.22), rgba(127, 231, 255, 0.04));
+  box-shadow: 0 0 24px rgba(47, 168, 255, 0.25);
+}
+.ac-card strong { font-weight: 500; font-size: 14px; letter-spacing: 0.02em; }
+.ac-card small { font-weight: 300; }
+.ac-num {
+  border-radius: 0;
+  width: 30px; height: 30px;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  background: rgba(127, 231, 255, 0.18);
+  color: #fff;
+  font-weight: 600;
+  text-shadow: var(--text-glow);
+}
+.ac-card.done .ac-num { background: rgba(90, 255, 190, 0.25); color: var(--ok); }
+.ac-sim-card, .ac-menu .ac-sim-card { border-left-color: var(--ok); background: linear-gradient(90deg, rgba(90, 255, 190, 0.12), rgba(90, 255, 190, 0.02)); }
+.ac-btn { border-radius: 2px; letter-spacing: 0.06em; }
+.ac-btn.primary { background: rgba(127, 231, 255, 0.2); box-shadow: 0 0 16px rgba(47, 168, 255, 0.35); }
+.ac-dot { border-radius: 0; height: 4px; }
+.ac-dot.on { box-shadow: 0 0 8px var(--accent); }
+.ac-hint { letter-spacing: 0.06em; color: rgba(127, 231, 255, 0.6); }
+
+/* ---- Tutor room: a hologram projector and a console beside it ------------- */
+
+#tutor { background: radial-gradient(ellipse 70% 60% at 62% 45%, #001426 0%, #000308 70%); }
+.tu-side { flex-basis: 360px; padding: 18px 18px 16px; gap: 14px; }
+.tu-head { padding-bottom: 12px; border-bottom: 1px solid rgba(127, 231, 255, 0.14); }
+.tu-head .brand { font-size: 14px; }
+.tu-key { background: rgba(0, 10, 22, 0.55); border: 1px solid rgba(255, 209, 102, 0.3); border-left: 2px solid #ffd166; font-weight: 300; }
+.tu-key b, .tu-key strong { font-weight: 600; }
+.tu-title { font-size: 22px; font-weight: 300; letter-spacing: 0.03em; text-shadow: var(--text-glow); }
+.tu-say { font-weight: 300; font-size: 15px; }
+.tu-chip { border-radius: 2px; border: 1px solid rgba(127, 231, 255, 0.18); border-left: 2px solid rgba(127, 231, 255, 0.55); background: linear-gradient(90deg, rgba(127, 231, 255, 0.09), rgba(127, 231, 255, 0.015)); font-weight: 400; }
+.tu-chip::before { content: "◇ "; color: var(--accent); text-shadow: var(--text-glow); }
+.tu-chip:hover { border-left-color: #fff; background: linear-gradient(90deg, rgba(127, 231, 255, 0.2), rgba(127, 231, 255, 0.04)); transform: translateX(3px); }
+.tu-ask input { border-radius: 999px; padding: 10px 16px; background: rgba(0, 10, 22, 0.6); }
+.tu-ask button { border-radius: 999px; padding: 8px 18px; background: rgba(127, 231, 255, 0.18); box-shadow: 0 0 16px rgba(47, 168, 255, 0.3); }
+.tu-stage { background: transparent; border-color: rgba(127, 231, 255, 0.22); }
+.tu-frame { background: #000308; }
+.tu-empty {
+  background:
+    radial-gradient(ellipse 45% 40% at 50% 30%, rgba(47, 168, 255, 0.2), transparent 70%),
+    radial-gradient(ellipse 60% 18% at 50% 100%, rgba(47, 168, 255, 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(127, 231, 255, 0.025) 0 1px, transparent 1px 4px);
+}
+.tu-holo { display: block; width: 100%; height: min(260px, 30vh); margin: -20px auto 4px; pointer-events: none; }
+.tu-empty-in { max-width: 640px; }
+.tu-empty h2 { font-size: 30px; }
+.tu-starters { gap: 10px; }
+.tu-starters .tu-chip { padding: 11px 14px; }
+
+/* The Claude model picker: a small lit switch. */
+.tu-model { font-size: 10.5px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
+.tu-seg { border-color: rgba(255, 209, 102, 0.3); background: rgba(0, 10, 22, 0.6); box-shadow: inset 0 0 10px rgba(255, 209, 102, 0.06); }
+.tu-seg button { letter-spacing: 0.12em; text-transform: uppercase; font-size: 10.5px; font-weight: 500; box-shadow: none; padding: 4px 11px; }
+.tu-seg button:hover { background: rgba(255, 209, 102, 0.08); box-shadow: none; }
+.tu-seg button[aria-pressed="true"] { background: rgba(255, 209, 102, 0.2); color: #ffe2a0; text-shadow: 0 0 8px rgba(255, 209, 102, 0.8); box-shadow: 0 0 12px rgba(255, 209, 102, 0.25); }

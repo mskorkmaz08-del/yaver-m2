@@ -4,16 +4,18 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Yaver Mark II</title>
-  <link rel="stylesheet" href="style.css?v=34" />
-  <link rel="stylesheet" href="academy.css?v=34" />
-  <link rel="stylesheet" href="tutor.css?v=34" />
-  <link rel="stylesheet" href="src/ui/hud.css?v=34" />
+  <link rel="stylesheet" href="style.css?v=35" />
+  <link rel="stylesheet" href="academy.css?v=35" />
+  <link rel="stylesheet" href="tutor.css?v=35" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="src/ui/hud.css?v=35" />
   <!-- Installable as its own app (separate from the main Yaver app). -->
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#07090f" />
-  <link rel="icon" href="icons/yaver2c.svg" type="image/svg+xml" />
-  <link rel="icon" href="icons/yaver2c-64.png" sizes="64x64" />
-  <link rel="apple-touch-icon" href="icons/yaver2c-apple-180.png" />
+  <link rel="icon" href="icons/yaver2c.svg?v=35" type="image/svg+xml" />
+  <link rel="icon" href="icons/yaver2c-64.png?v=35" sizes="64x64" />
+  <link rel="apple-touch-icon" href="icons/yaver2c-apple-180.png?v=35" />
   <script type="importmap">
     {
       "imports": {
@@ -27,18 +29,16 @@
 <body data-view="home">
   <!-- Home: Yaver in the middle of a heads-up display. The status panel and
        clock are filled in by src/ui/hud.js. -->
-  <div class="home-bg" aria-hidden="true"><div class="home-radar"></div><div class="home-scan"></div></div>
-  <div class="hud-frame home-only" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="home-bg" aria-hidden="true"><i class="holo-beam"></i><i class="holo-base"></i></div>
+  <canvas id="holo-cloud" class="home-only" aria-hidden="true"></canvas>
   <header class="home-head home-only">
-    <img class="home-logo" src="icons/yaver2c.svg" alt="" />
-    <div class="home-title">YAVER <span>MARK II</span></div>
-    <span class="app-version version"></span>
+    <div class="home-title">YAVER <span>MARK II</span><small>Holographic assistant <span class="app-version version"></span></small></div>
     <div class="home-ticker" id="home-ticker">SYSTEMS ONLINE</div>
     <div class="home-clock"><b id="home-time">--:--</b><span id="home-date"></span></div>
   </header>
 
   <aside class="sys-panel home-only" aria-label="Yaver status">
-    <h2>System status</h2>
+    <h2>Systems</h2>
     <dl id="sys-list">
       <div data-sys="core"><dt>Core</dt><dd>Standby</dd></div>
       <div data-sys="voice"><dt>Voice</dt><dd>On</dd></div>
@@ -183,7 +183,7 @@
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
     })();
   </script>
-  <script type="module" src="src/app.js?v=34"></script>
-  <script type="module" src="src/ui/hud.js?v=34"></script>
+  <script type="module" src="src/app.js?v=35"></script>
+  <script type="module" src="src/ui/hud.js?v=35"></script>
 </body>
 </html>
