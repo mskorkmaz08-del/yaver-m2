@@ -164,7 +164,7 @@ function renderMenu() {
       <h2><span>Module ${mi + 1}</span>${m.title}</h2>
       <div class="ac-cards">${m.lessons.map((l) => { n++; return `
         <button class="ac-card ${done.has(l.id) ? "done" : ""}" data-lesson="${l.id}">
-          <b class="ac-num">${done.has(l.id) ? "✓" : n}</b>
+          <b class="ac-num">${done.has(l.id) ? "✓" : String(n).padStart(2, "0")}</b>
           <span><strong>${l.title}</strong><small>${l.summary}</small></span>
           <i>${l.minutes} min</i>
         </button>`; }).join("")}</div>`).join("")}

@@ -715,7 +715,7 @@ export class Simulator {
   dragWire(start) {
     const from = start.part.localToWorld(start.pin.pos.clone());
     const geo = new THREE.BufferGeometry().setFromPoints([from, from]);
-    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: "#4cc9ff", dashSize: 0.4, gapSize: 0.25, depthTest: false }));
+    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: "#ff3b1f", dashSize: 0.4, gapSize: 0.25, depthTest: false }));
     line.renderOrder = 20;
     line.userData.noPick = true;
     this.stage.root.add(line);
