@@ -1,0 +1,28 @@
+/* Talking to Yaver: the "Stop listening" link and the "Always listen" switch.
+   The microphone is off unless he talks (one click is one conversation), so
+   the idle core is the normal look, not a disabled one. */
+
+.yaver-stop[hidden] { display: none; }
+.yaver-stop {
+  color: var(--mono-red, #ff3b1f);
+  border: 1px solid var(--mono-red, #ff3b1f);
+  border-radius: 0;
+  padding: 1px 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.yaver-stop:hover { color: var(--mono-ink, #f1efe9); background: var(--mono-red, #ff3b1f); }
+
+/* With "Always listen" on, a small red dot on the core says the mic is open. */
+.yaver[data-wake="on"] .yaver-orb { position: relative; }
+.yaver[data-wake="on"] .yaver-orb::before {
+  content: "";
+  position: absolute;
+  top: 6%;
+  right: 6%;
+  width: 7px;
+  height: 7px;
+  background: var(--mono-red, #ff3b1f);
+  z-index: 2;
+  pointer-events: none;
+}

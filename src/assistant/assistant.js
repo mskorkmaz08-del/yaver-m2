@@ -1,12 +1,14 @@
 // Yaver, the talking assistant. With a Gemini key: a real-time voice
-// conversation through Gemini Live (live.js). Without one: wake word or button
-// → speech to text → studio command or language model → spoken answer.
-import { Brain } from "./brain.js?v=35";
-import { Listener, Speaker } from "./voice.js?v=35";
-import { parseCommand, navCommand, describeScene, projectRequest, tutorRequest } from "./commands.js?v=35";
-import { geminiSettings, saveKey, forgetKey } from "./keys.js?v=35";
-import { LiveSession } from "./live.js?v=35";
-import { isOn, setOn, onSwitch, switchButton } from "../switches.js?v=35";
+// conversation through Gemini Live (live.js). Without one: the core (or Space,
+// or the wake word with "Always listen" on) → speech to text → studio command
+// or language model → spoken answer. The microphone is off unless he talks:
+// one click is one conversation, and it stops by itself when that's over.
+import { Brain } from "./brain.js?v=36";
+import { Listener, Speaker } from "./voice.js?v=36";
+import { parseCommand, navCommand, describeScene, projectRequest, tutorRequest } from "./commands.js?v=36";
+import { geminiSettings, saveKey, forgetKey } from "./keys.js?v=36";
+import { LiveSession } from "./live.js?v=36";
+import { isOn, setOn, onSwitch, switchButton } from "../switches.js?v=36";
 
 const HISTORY_KEY = "yaver-chat";
 const HISTORY_TURNS = 12; // messages kept for context (the local model's window is small)
@@ -69,6 +71,7 @@ export function startAssistant(app) {
     voice: document.getElementById("yaver-voice"),
     hint: document.getElementById("yaver-hint"),
     connect: document.getElementById("yaver-connect"),
+    stop: document.getElementById("yaver-stop"),
     textToggle: document.getElementById("yaver-text-toggle"),
     keyLink: document.getElementById("yaver-key-link"),
     keyBox: document.getElementById("yaver-key"),
@@ -83,6 +86,7 @@ export function startAssistant(app) {
   let history = loadHistory();
   const hello = greeting();
   let voiceOn = isOn("voice"); // the Voice switch: off means no listening and no speaking
+  let wakeOn = isOn("wake");   // "Always listen": the mic stays on, waiting for "Yaver"
   speaker.muted = !voiceOn;
   let busy = false;
   let turn = 0; // each request gets a number; a newer one replaces an older one
@@ -91,6 +95,25 @@ export function startAssistant(app) {
 
   function setLook(state) {
     el.root.dataset.state = state; // idle | listening | thinking | speaking
+    showHint();
+  }
+
+  // The line under the brain status: how to talk to Yaver right now, unless
+  // it's saying something went wrong (until he next tries to talk).
+  let hintNote = "";
+  function note(text) {
+    hintNote = text;
+    el.hint.textContent = text;
+  }
+  function showHint() {
+    const talking = (live && !live.closed) || listener.mode === "command";
+    if (el.stop) el.stop.hidden = !talking;
+    if (hintNote) return;
+    el.hint.textContent = !voiceOn ? ""
+      : !listener.supported && !liveKey ? "This browser can't listen. Use Chrome, or type below."
+      : talking ? "Listening… click the core to stop"
+      : wakeOn ? "Say \u201cYaver\u201d…"
+      : "Click the core or press Space to talk";
   }
   function refreshLook() {
     if (speaker.speaking) setLook("speaking");
@@ -122,7 +145,7 @@ export function startAssistant(app) {
       await brain.connect();
       speaker.say("Cloud brain connected, sir. I'm all yours.");
     } catch (err) {
-      el.hint.textContent = err.message;
+      note(err.message);
     }
   });
 
@@ -191,9 +214,9 @@ export function startAssistant(app) {
   }
 
   // Says `text` and, when he's heard it, listens for his answer.
-  async function answer(text, my) {
+  async function answer(text, my, spoken) {
     await text;
-    if (my === turn) listener.followUp();
+    if (my === turn && voiceOn && (spoken || wakeOn)) listener.followUp();
   }
 
   // One line on where he is and what's on screen, for the voice brain.
@@ -257,7 +280,9 @@ export function startAssistant(app) {
     return null;
   }
 
-  async function handle(request) {
+  // `spoken`: he said it (so Yaver listens for his reply afterwards); typed
+  // requests never switch the microphone on.
+  async function handle(request, spoken = false) {
     request = request.trim();
     if (!request) return;
     if (liveOn()) { talkLive(request); return; }
@@ -274,7 +299,7 @@ export function startAssistant(app) {
       history.push({ role: "user", content: request }, { role: "assistant", content: done });
       saveHistory(history);
       refreshLook();
-      answer(speaker.say(done), my);
+      answer(speaker.say(done), my, spoken);
       return;
     }
 
@@ -314,7 +339,7 @@ export function startAssistant(app) {
     if (my !== turn) return;
     busy = false;
     refreshLook();
-    answer(voice.flush(), my);
+    answer(voice.flush(), my, spoken);
   }
 
   // ---- Gemini Live -------------------------------------------------------------
@@ -373,7 +398,7 @@ export function startAssistant(app) {
     });
     live = session;
     if (text) { liveLine("you", text); session.sendText(text); }
-    session.addEventListener("open", () => { setLook("listening"); el.hint.textContent = ""; });
+    session.addEventListener("open", () => { hintNote = ""; setLook("listening"); });
     session.addEventListener("speaking", () => setLook("speaking"));
     session.addEventListener("quiet", () => { if (live === session) setLook("listening"); });
     session.addEventListener("heard", (e) => liveLine("you", e.detail));
@@ -385,10 +410,10 @@ export function startAssistant(app) {
       if (live !== session) return;
       live = null;
       for (const who of ["you", "yaver"]) if (liveLines[who]) { remember(who, liveLines[who].textContent); liveLines[who] = null; }
-      if (e.detail && e.detail !== "idle" && e.detail !== "stopped") el.hint.textContent = `Gemini Live: ${e.detail}`;
-      setLook("idle");
-      listener.setMode("wake");
+      if (e.detail && e.detail !== "idle" && e.detail !== "stopped") note(`Gemini Live: ${e.detail}`);
+      listener.setMode("wake"); // without "Always listen", the mic goes off
       listener.pause(false);
+      setLook("idle");
     });
     setLook("thinking");
     try {
@@ -403,14 +428,14 @@ export function startAssistant(app) {
         forgetKey();
         liveKey = "";
         el.keyLink.hidden = false;
-        el.hint.textContent = "Google refused the Gemini key. Click \"Add free Gemini key\" and paste it again.";
+        note("Google refused the Gemini key. Click \"Add free Gemini key\" and paste it again.");
       } else {
-        el.hint.textContent = /permission|denied|notallowed/i.test(msg)
+        note(/permission|denied|notallowed/i.test(msg)
           ? "Microphone blocked: allow it in the address bar."
-          : `Gemini Live isn't available right now (${msg}), using my other brains for a while.`;
+          : `Gemini Live isn't available right now (${msg}), using my other brains for a while.`);
       }
       livePausedUntil = Date.now() + LIVE_PAUSE_MS;
-      if (text) handle(text);
+      if (text) handle(text, true);
     }
   }
 
@@ -433,9 +458,10 @@ export function startAssistant(app) {
     interimLine ??= addLine("msg-you interim");
     interimLine.textContent = e.detail;
   });
-  listener.addEventListener("utterance", (e) => handle(e.detail));
+  listener.addEventListener("utterance", (e) => handle(e.detail, true));
   listener.addEventListener("blocked", () => {
-    el.hint.textContent = "Microphone blocked: allow it in the address bar, or type below.";
+    note("Microphone blocked: allow it in the address bar, or type below.");
+    listener.setMode("wake");
   });
 
   // Pause the microphone while Yaver speaks, so it doesn't hear itself.
@@ -497,39 +523,75 @@ export function startAssistant(app) {
   for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => speaker.unlock(), { capture: true });
 
   // The Voice switch. Off: the microphone is released and Yaver stays silent
-  // (typing still works, with written answers).
+  // (typing still works, with written answers). On (the usual): Yaver speaks
+  // its replies, and the microphone is on only while he talks to it.
+  // "Always listen" (off unless he turns it on) keeps the microphone on,
+  // waiting for "Yaver".
   switchButton(document.getElementById("switch-voice"), "voice");
+  const wakeSwitch = document.getElementById("switch-wake");
+  if (wakeSwitch) switchButton(wakeSwitch, "wake");
   switchButton(document.getElementById("switch-hands"), "hands");
   function showVoiceSwitch() {
-    el.root.dataset.voice = voiceOn ? "on" : "off";
-    el.input.placeholder = voiceOn ? 'Say "Yaver…", hold Space, or type' : "Voice is off: type here";
-    el.orb.title = voiceOn ? "Talk to Yaver (or hold Space)" : "Voice is off: click to turn it on";
+    el.root.dataset.voice = voiceOn ? "on" : "off"; // whether the mic may be used
+    el.root.dataset.wake = voiceOn && wakeOn ? "on" : "off"; // whether it's always on
+    el.input.placeholder = !voiceOn ? "Voice is off: type here"
+      : wakeOn ? 'Say "Yaver…", press Space, or type' : "Click the core to talk, or type";
+    el.orb.title = !voiceOn ? "Voice is off: click to turn it on"
+      : wakeOn ? 'Talk to Yaver (or say "Yaver", or press Space)' : "Talk to Yaver (or press Space)";
     showTextMode();
+    showHint();
+  }
+  // Starts or stops the microphone to match the switches.
+  function applyListening() {
+    if (voiceOn && wakeOn) listener.setAlways(true);
+    else if (listener.always || !voiceOn) {
+      listener.setAlways(false);
+      if (!voiceOn) listener.stop();
+      listener.setMode("wake");
+    }
   }
   onSwitch("voice", (on) => {
     voiceOn = on;
     speaker.muted = !on;
-    if (on) {
-      listener.start();
-      listener.setMode("wake");
-      listener.pause(false);
-    } else {
+    if (!on) {
       live?.close("stopped");
       speaker.stop();
-      listener.stop();
-      listener.setMode("wake");
       setLook("idle");
     }
+    applyListening();
+    showVoiceSwitch();
+  });
+  onSwitch("wake", (on) => {
+    wakeOn = on;
+    hintNote = "";
+    if (on && !voiceOn) { setOn("voice", true); return; } // the voice switch applies both
+    applyListening();
     showVoiceSwitch();
   });
   showVoiceSwitch();
+
+  // One click (or Space) is one conversation; a second click ends it.
+  function talkNow() {
+    hintNote = "";
+    if (liveOn()) talkLive();
+    else listener.listenNow();
+    showHint();
+  }
+  function stopTalking() {
+    live?.close("stopped");
+    speaker.stop();
+    turn++; // no follow-up listening for an answer still coming
+    listener.cancel();
+    refreshLook();
+  }
+  el.stop?.addEventListener("click", stopTalking);
 
   el.orb.addEventListener("click", () => {
     if (!voiceOn) { setOn("voice", true); return; }
     if (live) { live.close("stopped"); return; } // ends the conversation
     if (speaker.speaking) { speaker.stop(); return; }
-    if (liveOn()) talkLive();
-    else listener.listenNow();
+    if (listener.mode === "command") { stopTalking(); return; }
+    talkNow();
   });
   el.form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -538,21 +600,20 @@ export function startAssistant(app) {
     handle(text);
   });
 
-  // Hold Space to talk (when not typing).
+  // Space to talk (when not typing); Space again stops.
   window.addEventListener("keydown", (e) => {
     if (e.code !== "Space" || e.repeat || e.target === el.input || e.target === el.keyInput || e.target.closest?.("input, textarea")) return;
     e.preventDefault();
-    if (live || !voiceOn) return;
-    if (liveOn()) talkLive();
-    else listener.listenNow();
+    if (!voiceOn) return;
+    if (live || listener.mode === "command") { stopTalking(); return; }
+    talkNow();
   });
 
   // ---- Start -----------------------------------------------------------------
 
-  if (!listener.supported) {
-    el.hint.textContent = "This browser can't listen. Use Chrome, or type below.";
-  }
-  if (voiceOn) listener.start();
+  // The microphone stays off until he talks, unless "Always listen" is on.
+  applyListening();
+  showHint();
   brain.init();
 
   addLine("msg-yaver", hello);

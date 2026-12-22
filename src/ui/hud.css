@@ -1,352 +1,476 @@
-/* Yaver Mark II's look: a hologram in a dark room. Cyan light, thin type,
-   translucent cards that float and tilt, and Yaver as a sphere of points
-   (drawn by src/ui/holo.js). Loaded after style.css, academy.css and
-   tutor.css, so it only restyles; layout and behaviour stay in those files. */
+/* Yaver Mark II's look: Monolith. Pure black, bone-white ink, one signal
+   red; Unbounded for display type, Space Grotesk for text; hairline grids,
+   sharp corners, no glass and no glow but the core's. Yaver himself is a
+   black hole with a ring of light (drawn by src/ui/core.js).
+   Loaded after style.css, academy.css and tutor.css, so it only restyles;
+   layout and behaviour stay in those files. The Studio, Academy and Tutor
+   pages' own details are in src/ui/mono-pages.css, loaded after this. */
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("fonts/unbounded.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/space-grotesk.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  --bg: #000308;
-  --panel: rgba(8, 24, 40, 0.55);
-  --line: rgba(127, 231, 255, 0.3);
-  --text: #e9fbff;
-  --muted: #6d93aa;
-  --accent: #7fe7ff;
-  --accent-2: #2fa8ff;
-  --ok: #5affbe;
-  --warn: #ffd166;
-  --bad: #ff7a8f;
-  --font: "Exo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  /* A hologram card: light falling through it, faint scanlines, a cyan rim. */
-  --holo:
-    repeating-linear-gradient(180deg, rgba(127, 231, 255, 0.045) 0 1px, transparent 1px 4px),
-    linear-gradient(160deg, rgba(127, 231, 255, 0.13), rgba(127, 231, 255, 0.025) 55%, rgba(47, 168, 255, 0.06)),
-    rgba(0, 10, 22, 0.62);
-  --holo-glow: 0 0 0 1px rgba(127, 231, 255, 0.06), 0 0 28px rgba(47, 168, 255, 0.2), inset 0 0 22px rgba(127, 231, 255, 0.07);
-  --text-glow: 0 0 12px rgba(47, 168, 255, 0.8);
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mono-bg: #000;
+  --mono-ink: #f1efe9;
+  --mono-dim: #6d6a64;
+  --mono-red: #ff3b1f;
+  --mono-line: rgba(241, 239, 233, 0.12);
+  --mono-display: "Unbounded", system-ui, sans-serif;
+  --mono-text: "Space Grotesk", system-ui, sans-serif;
+  --mono-ease: cubic-bezier(0.7, 0, 0.2, 1);
+
+  /* The app's older variables, mapped to Monolith so nothing stays cyan. */
+  --bg: var(--mono-bg);
+  --panel: var(--mono-bg);
+  --line: var(--mono-line);
+  --text: var(--mono-ink);
+  --muted: var(--mono-dim);
+  --accent: var(--mono-red);
+  --accent-2: var(--mono-red);
+  --ok: var(--mono-ink);
+  --warn: var(--mono-red);
+  --bad: var(--mono-red);
+  --font: var(--mono-text);
+  --holo: var(--mono-bg);
+  --holo-glow: none;
+  --text-glow: none;
+  --ease: var(--mono-ease);
+
+  /* Home layout. */
+  --head: 76px;
+  --side: 25%;
+  --core-y: 48%;
+  --orb: min(168px, 19vh);
 }
 
-html, body { background: var(--bg); font-family: var(--font); -webkit-font-smoothing: antialiased; }
-::selection { background: rgba(127, 231, 255, 0.3); }
-:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
-* { scrollbar-width: thin; scrollbar-color: rgba(127, 231, 255, 0.3) transparent; }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(127, 231, 255, 0.25); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+html, body {
+  background: var(--mono-bg);
+  color: var(--mono-ink);
+  font: 400 14px/1.4 var(--mono-text);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--mono-red); color: #000; }
+:focus-visible { outline: 1px solid var(--mono-red); outline-offset: 2px; }
+* { scrollbar-width: thin; scrollbar-color: rgba(241, 239, 233, 0.22) transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(241, 239, 233, 0.22); border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: var(--mono-red); }
 ::-webkit-scrollbar-track { background: transparent; }
 
-/* ---- Hologram cards, on every screen ----------------------------------- */
+/* ---- Shared chrome, on every screen ----------------------------------- */
 
 .hud {
-  background: var(--holo);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  box-shadow: var(--holo-glow);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: var(--mono-bg);
+  border: 1px solid var(--mono-line);
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-.hud-top, .ac-top, .toolbar, .help-button { border-radius: 999px; }
 
 button {
-  border-radius: 4px;
-  font-family: var(--font);
-  background: rgba(127, 231, 255, 0.07);
-  border-color: rgba(127, 231, 255, 0.28);
-  transition: background 0.2s var(--ease), border-color 0.2s, box-shadow 0.25s var(--ease), color 0.2s;
+  border-radius: 0;
+  font-family: var(--mono-text);
+  color: var(--mono-ink);
+  background: transparent;
+  border-color: var(--mono-line);
+  box-shadow: none;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
-button:hover { background: rgba(127, 231, 255, 0.16); border-color: var(--accent); box-shadow: 0 0 18px rgba(47, 168, 255, 0.35), inset 0 0 10px rgba(127, 231, 255, 0.12); }
-button.active { background: rgba(127, 231, 255, 0.22); border-color: var(--accent); box-shadow: 0 0 18px rgba(47, 168, 255, 0.4); }
-input { font-family: var(--font); transition: border-color 0.2s, box-shadow 0.25s; }
-input:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 1px rgba(127, 231, 255, 0.3), 0 0 22px rgba(47, 168, 255, 0.3); }
+button:hover { background: rgba(241, 239, 233, 0.06); border-color: var(--mono-ink); box-shadow: none; }
+button.active { background: var(--mono-red); border-color: var(--mono-red); color: #000; box-shadow: none; }
+input, textarea, select { font-family: var(--mono-text); border-radius: 0; transition: border-color 0.2s; }
+input:focus, textarea:focus { border-color: var(--mono-ink) !important; box-shadow: none; }
+input:focus-visible, textarea:focus-visible { box-shadow: inset 0 -2px 0 var(--mono-red); }
+a { color: var(--mono-ink); }
 
-/* Titles: thin, wide, lit from inside. */
-.brand { font-weight: 300; letter-spacing: 0.42em; color: var(--text); text-shadow: var(--text-glow); }
-.version { color: var(--accent); opacity: 0.65; letter-spacing: 0.1em; font-weight: 500; }
-.ac-panel h1, .tu-title { font-weight: 500; letter-spacing: 0.02em; }
-.ac-panel h2 span, .ac-panel h3, .help-panel h2 { letter-spacing: 0.3em; font-weight: 500; text-shadow: var(--text-glow); }
+.brand { font: 700 14px/1 var(--mono-display); letter-spacing: 0.02em; color: var(--mono-ink); text-shadow: none; }
+.version { color: var(--mono-dim); font: 500 11px var(--mono-text); letter-spacing: 0.08em; }
 
-/* Studio pieces. */
-.tile { border-radius: 4px; }
-.tile.hot { box-shadow: 0 0 22px rgba(47, 168, 255, 0.5); background: rgba(127, 231, 255, 0.18); }
-.swatch { border: 0; }
-.swatch:hover, .swatch.active { box-shadow: 0 0 0 2px #000308, 0 0 0 3px var(--accent), 0 0 16px rgba(127, 231, 255, 0.6); }
-.trash.hot { box-shadow: 0 0 30px rgba(255, 122, 143, 0.5); }
-.help-q { background: rgba(127, 231, 255, 0.2); color: #fff; text-shadow: var(--text-glow); }
-.hand-icon { background: rgba(127, 231, 255, 0.05); border-radius: 4px; }
+/* Yaver's chat, input and switches (the corner version; home is below). */
+.yaver-log { mask-image: linear-gradient(to bottom, transparent 0, #000 28px); }
+.yaver-log p {
+  border-radius: 0;
+  background: var(--mono-bg);
+  border: 1px solid var(--mono-line);
+  box-shadow: none;
+  color: var(--mono-ink);
+}
+.yaver-log p.msg-yaver { border-color: var(--mono-line); border-left: 2px solid var(--mono-red); }
+.yaver-log p.msg-you { color: var(--mono-dim); }
+.yaver-log p.error { border-color: var(--mono-red); color: var(--mono-red); }
 
-/* Yaver's chat and switches. */
-.yaver-log p { border-radius: 4px; background: var(--holo); box-shadow: var(--holo-glow); }
-.yaver-log p.msg-yaver { border-color: rgba(127, 231, 255, 0.45); }
-.yaver-log p.msg-you { border-color: rgba(127, 231, 255, 0.15); color: var(--muted); }
-.yaver-form { border-radius: 999px; }
-.yaver-form input { padding-left: 20px !important; padding-right: 20px !important; }
+.yaver-form { display: flex; border-radius: 0; border: 1px solid var(--mono-ink); background: var(--mono-bg); }
+.yaver-form input { flex: 1; color: var(--mono-ink); font: 500 13px var(--mono-text); padding: 9px 12px; }
+.yaver-form input::placeholder { color: var(--mono-dim); opacity: 1; }
+.yaver-send {
+  flex: none; border: 0; padding: 0 16px; background: var(--mono-ink); color: #000;
+  font: 700 11px var(--mono-text); text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer;
+}
+.yaver-send:hover { background: var(--mono-red); color: #000; }
+body:not([data-view="home"]) .yaver-send { display: none; }
+
+.yaver-meta { font: 400 11px/1.4 var(--mono-text); color: var(--mono-dim); letter-spacing: 0.02em; }
+.yaver-brain[data-state="local"] { color: var(--mono-ink); }
+.yaver-hint { color: var(--mono-ink); }
+.yaver-link { color: var(--mono-dim); text-decoration-color: var(--mono-line); font-family: var(--mono-text); }
+.yaver-link:hover { color: var(--mono-ink); background: none; text-decoration-color: var(--mono-red); }
+#yaver-connect, #yaver-key-link { color: var(--mono-red); }
+.yaver-key { border-radius: 0; }
+.yaver-key a { color: var(--mono-red); }
+.yaver-key input { border-radius: 0; border: 1px solid var(--mono-line); background: #000; color: var(--mono-ink); }
+.yaver-key-actions button { border-radius: 0; border: 1px solid var(--mono-ink); background: var(--mono-ink); color: #000; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
+.yaver-key-actions button:hover { background: var(--mono-red); border-color: var(--mono-red); }
+.yaver-key-actions button[type="button"] { background: none; color: var(--mono-ink); border-color: var(--mono-line); }
+.yaver-key-error { color: var(--mono-red); }
+
 .yaver-switch {
-  border-radius: 999px; padding: 5px 12px; font-size: 10.5px; font-weight: 500;
-  letter-spacing: 0.16em; text-transform: uppercase;
-  background: rgba(0, 10, 22, 0.6); border: 1px solid rgba(127, 231, 255, 0.3);
+  gap: 7px; padding: 5px 10px; border-radius: 0; white-space: nowrap;
+  background: var(--mono-bg); border: 1px solid var(--mono-line); color: var(--mono-ink);
+  font: 500 10.5px var(--mono-text); letter-spacing: 0.1em; text-transform: uppercase;
 }
-.yaver-switch b { color: var(--ok); text-shadow: 0 0 8px rgba(90, 255, 190, 0.7); }
-.yaver-switch[aria-pressed="false"] { border-color: rgba(127, 231, 255, 0.12); }
-.yaver-meta { font-size: 11.5px; color: var(--muted); letter-spacing: 0.02em; }
-.yaver-key input { border-radius: 4px; }
-.yaver-key-actions button { border-radius: 999px; }
+.yaver-switch svg { width: 12px; height: 12px; stroke-width: 1.6; }
+.yaver-switch b { color: var(--mono-red); font-weight: 700; }
+.yaver-switch[aria-pressed="false"] { border-color: var(--mono-line); color: var(--mono-dim); }
+.yaver-switch[aria-pressed="false"] b { color: var(--mono-dim); }
+.yaver-switch:hover { border-color: var(--mono-ink); background: transparent; }
 
-/* The Tutor keeps its gold for Claude. */
-.tu-head .brand span { color: #ffd166; text-shadow: 0 0 12px rgba(255, 209, 102, 0.7); }
-.tu-stage { border-radius: 6px; border: 1px solid var(--line); box-shadow: var(--holo-glow); }
-.tu-empty {
-  background:
-    radial-gradient(ellipse 50% 45% at 50% 40%, rgba(47, 168, 255, 0.16), transparent 70%),
-    repeating-linear-gradient(180deg, rgba(127, 231, 255, 0.03) 0 1px, transparent 1px 4px);
-}
-.tu-empty h2 { font-weight: 200; font-size: 32px; letter-spacing: 0.04em; text-shadow: var(--text-glow); }
-.tu-chip { border-radius: 4px; background: rgba(127, 231, 255, 0.06); }
-.tu-chip:hover { box-shadow: 0 0 18px rgba(47, 168, 255, 0.35); }
-.tu-key, .tu-key-row input, .tu-ask input, .tu-key-row button, .tu-ask button { border-radius: 4px; }
-.tu-brain { border-radius: 999px; }
-
-/* ---- The orb in a corner: a small hologram sphere (src/ui/holo.js) ------ */
-
-.yaver-orb { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+/* The orb in a corner: a small core inside an invisible button. */
+.yaver-orb { background: transparent; border: 0; border-radius: 50%; box-shadow: none; overflow: visible; cursor: pointer; }
 .yaver-orb:hover { background: transparent; box-shadow: none; }
-.yaver-orb .ring, .yaver-orb .core { display: none; }
-.orb-holo { position: absolute; inset: -35%; width: 170%; height: 170%; pointer-events: none; }
-body[data-view="home"] .orb-holo { display: none; }
-.orb-hud { display: none; }
-.yaver[data-voice="off"] .yaver-orb { opacity: 0.7; filter: none; }
+.yaver-orb .ring, .yaver-orb .core, .orb-hud { display: none; }
+.orb-core { position: absolute; inset: -35%; width: 170%; height: 170%; pointer-events: none; }
+body[data-view="home"] .orb-core { display: none; }
+.yaver[data-voice="off"] .yaver-orb { opacity: 1; filter: none; }
 
-/* ---- Home: the hologram room ---------------------------------------------- */
+/* The Tutor's empty board gets a medium core (src/ui/core.js). */
+.tu-core { display: block; width: 100%; height: min(240px, 28vh); margin: -12px auto 8px; pointer-events: none; }
 
-.home-bg {
-  background:
-    radial-gradient(circle at 50% 42%, rgba(47, 168, 255, 0.2), transparent 36%),
-    radial-gradient(ellipse 70% 30% at 50% 105%, rgba(47, 168, 255, 0.16), transparent 70%),
-    radial-gradient(ellipse 120% 80% at 50% 50%, #001020 0%, #000308 70%);
+/* ---- Home ----------------------------------------------------------------- */
+
+/* The 4-column hairline grid. */
+.home-bg { position: fixed; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--mono-bg); pointer-events: none; z-index: 0; }
+.home-bg i { border-right: 1px solid var(--mono-line); }
+
+/* The name in giant type, with the core over it. */
+.home-giant {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--core-y);
+  transform: translateY(-50%);
+  z-index: 1;
+  text-align: center;
+  font: 900 23.6vw/0.74 var(--mono-display);
+  letter-spacing: -0.045em;
+  padding-left: 0.045em;
+  color: var(--mono-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  animation: mono-rise 1.1s var(--mono-ease) both;
 }
-.holo-beam, .holo-base { display: none; }
-#holo-cloud { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@keyframes mono-rise { from { clip-path: inset(100% 0 0 0); transform: translateY(-40%); } to { clip-path: inset(0); } }
 
-/* At home the orb button is invisible: the hologram is drawn around it, and
-   clicking the sphere's heart still talks to Yaver. */
+.home-core { position: fixed; z-index: 2; pointer-events: none; }
+
+/* The header: four cells on the grid. */
+.home-head {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--head);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  align-items: stretch;
+  border-bottom: 1px solid var(--mono-line);
+  background: var(--mono-bg);
+  z-index: 3;
+}
+.hc { display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 22px; border-right: 1px solid var(--mono-line); min-width: 0; white-space: nowrap; overflow: hidden; }
+.hc > small { font: 500 11px/1 var(--mono-text); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mono-dim); }
+.hc > b, .home-title { font: 700 15px/1.1 var(--mono-text); color: var(--mono-ink); letter-spacing: 0; }
+.home-title > span { color: var(--mono-red); font-weight: 700; letter-spacing: 0; }
+.hc .version { font: inherit; color: var(--mono-ink); letter-spacing: 0; }
+.hc-clock { display: grid; grid-template-columns: auto 1fr; align-content: center; align-items: baseline; column-gap: 10px; }
+.hc-clock > small { grid-column: 1 / -1; }
+.hc-clock b { font-variant-numeric: tabular-nums; }
+#home-date { font: 500 11px var(--mono-text); letter-spacing: 0.1em; color: var(--mono-dim); overflow: hidden; text-overflow: ellipsis; }
+
+.home-ticker { margin: 0; text-align: left; text-transform: none; }
+.home-ticker::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 9px 1px 0;
+  border-radius: 50%;
+  background: var(--mono-red);
+  box-shadow: 0 0 12px var(--mono-red);
+  animation: mono-pulse 1.4s infinite;
+}
+.home-ticker[data-state="listening"]::before { animation-duration: 0.5s; }
+.home-ticker[data-state="thinking"]::before { animation-duration: 0.3s; }
+.home-ticker[data-state="speaking"]::before { animation-duration: 0.7s; }
+@keyframes mono-pulse { 50% { opacity: 0.25; } }
+
+/* Systems, bottom left. */
+.sys-panel {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  top: auto;
+  width: var(--side);
+  padding: 18px 22px 20px;
+  border: 0;
+  border-top: 1px solid var(--mono-line);
+  border-right: 1px solid var(--mono-line);
+  border-radius: 0;
+  background: var(--mono-bg);
+  box-shadow: none;
+  transform: none;
+  animation: none;
+  z-index: 3;
+}
+.sys-panel h2, .modules h2 { margin: 0 0 8px; font: 500 11px/1 var(--mono-text); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mono-dim); }
+.sys-panel dl { margin: 0; display: grid; }
+.sys-panel dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--mono-line); font-size: 15px; }
+.sys-panel dt { color: var(--mono-ink); }
+.sys-panel dd { margin: 0; color: var(--mono-ink); font-weight: 500; font-variant-numeric: tabular-nums; text-shadow: none; }
+.sys-panel [data-level="live"] dd { color: var(--mono-red); }
+.sys-panel [data-level="off"] dd { color: var(--mono-dim); }
+/* A signal trace: flat at rest, alive in red while Yaver listens, thinks or talks. */
+.sys-bars { display: flex; align-items: flex-end; gap: 3px; height: 22px; margin-top: 14px; }
+.sys-bars i { flex: 1; height: 1px; background: var(--mono-ink); opacity: 0.35; box-shadow: none; }
+body[data-core="listening"] .sys-bars i,
+body[data-core="speaking"] .sys-bars i,
+body[data-core="thinking"] .sys-bars i { background: var(--mono-red); opacity: 1; animation: mono-bar 0.7s ease-in-out infinite alternate; }
+.sys-bars i:nth-child(3n) { animation-delay: -0.3s !important; }
+.sys-bars i:nth-child(3n + 1) { animation-delay: -0.5s !important; animation-duration: 0.5s !important; }
+.sys-bars i:nth-child(4n) { animation-delay: -0.15s !important; animation-duration: 0.9s !important; }
+@keyframes mono-bar { from { height: 1px; } to { height: 22px; } }
+
+/* Modules, bottom right: a big list; red fills up from below on hover. */
+.modules {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  left: auto;
+  width: var(--side);
+  display: block;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--mono-line);
+  border-left: 1px solid var(--mono-line);
+  border-radius: 0;
+  background: var(--mono-bg);
+  box-shadow: none;
+  transform: none;
+  animation: none;
+  z-index: 3;
+}
+.modules h2 { padding: 18px 22px 6px; margin: 0; }
+.modules .hud {
+  position: relative;
+  inset: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 22px;
+  border: 0;
+  border-bottom: 1px solid var(--mono-line);
+  border-radius: 0;
+  background: none;
+  color: var(--mono-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.modules .hud:last-child { border-bottom: 0; }
+.modules .hud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--mono-red);
+  transform: translateY(101%);
+  transition: transform 0.35s var(--mono-ease);
+}
+.modules .hud:hover, .modules .hud:focus-visible { background: none; border-color: var(--mono-line); outline: none; }
+.modules .hud:hover::before, .modules .hud:focus-visible::before { transform: none; }
+.modules .hud > * { position: relative; }
+.modules .hud span { display: flex; flex-direction: column; gap: 6px; font: 700 20px/1 var(--mono-display); letter-spacing: -0.01em; }
+.modules .hud small { font: 400 13px/1.2 var(--mono-text); letter-spacing: 0; color: var(--mono-dim); transition: color 0.2s; }
+.modules .hud:hover small, .modules .hud:focus-visible small { color: #000; }
+.modules .hud em { font: 300 26px/1 var(--mono-display); font-style: normal; transition: transform 0.3s var(--mono-ease); }
+.modules .hud:hover em, .modules .hud:focus-visible em { transform: translateX(4px) rotate(-45deg); }
+.mod-n { display: none; }
+.modules .hud svg { display: none; }
+
+/* Yaver at home: the core in the middle, the talk at the bottom centre. */
+body[data-view="home"] .yaver {
+  left: var(--side);
+  right: var(--side);
+  top: auto;
+  bottom: 0;
+  width: auto;
+  transform: none;
+  padding: 0 22px 20px;
+  gap: 12px;
+  align-items: stretch;
+  z-index: 4;
+}
+body[data-view="home"] .yaver-log { width: 100%; max-height: min(15vh, 150px); padding-top: 18px; gap: 8px; }
+body[data-view="home"] .yaver-log p {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 300 clamp(15px, 1.45vw, 21px)/1.3 var(--mono-display);
+  letter-spacing: -0.01em;
+}
+body[data-view="home"] .yaver-log p.msg-yaver { align-self: flex-start; }
+body[data-view="home"] .yaver-log p.msg-yaver::before { content: "Yaver — "; color: var(--mono-red); }
+body[data-view="home"] .yaver-log p.msg-you { align-self: flex-start; font: 400 14px/1.35 var(--mono-text); color: var(--mono-dim); }
+body[data-view="home"] .yaver-log p.msg-you::before { content: "You — "; color: var(--mono-ink); }
+body[data-view="home"] .yaver-log p.error { color: var(--mono-red); }
+body[data-view="home"] .yaver-form { width: 100%; }
+body[data-view="home"] .yaver-form input { padding: 15px 18px; font: 500 17px var(--mono-text); text-align: left; }
+body[data-view="home"] .yaver-send { padding: 0 24px; font-size: 13px; }
+body[data-view="home"] .yaver-foot { order: 3; flex-direction: row; justify-content: flex-start; gap: 0; }
+body[data-view="home"] .yaver-meta { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; text-align: left; }
+body[data-view="home"] .yaver-links { margin: 0; justify-content: flex-start; }
+body[data-view="home"] .yaver-switches { margin: 0 0 0 auto; justify-content: flex-end; }
+body[data-view="home"] .yaver-key { max-width: none; width: 100%; padding: 16px 18px; border: 1px solid var(--mono-ink); }
+
+/* At home the orb is an invisible button over the core's black hole;
+   its label (set by hud.js) sits in the hole. */
 body[data-view="home"] .yaver-orb {
-  --orb: min(150px, 21vh);
+  position: fixed;
+  left: 50%;
+  top: var(--core-y);
   width: var(--orb);
   height: var(--orb);
-  margin: calc(var(--orb) * 0.7) 0 calc(var(--orb) * 0.62);
+  margin: 0;
+  transform: translate(-50%, -50%);
   background: transparent;
   border: 0;
   box-shadow: none;
+  z-index: 4;
 }
-body[data-view="home"] .yaver-orb .ring,
-body[data-view="home"] .yaver-orb .core { display: none; }
 body[data-view="home"] .yaver-orb::after {
   content: attr(data-label);
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  font: 600 12px/1 var(--font);
-  letter-spacing: 0.6em;
-  margin-left: 0.3em;
-  color: #fff;
-  text-shadow: 0 0 10px #2fa8ff, 0 0 24px #2fa8ff;
+  margin-left: 0.12em;
+  font: 500 10px/1 var(--mono-text);
+  letter-spacing: 0.24em;
+  color: var(--mono-ink);
   white-space: nowrap;
   pointer-events: none;
+  transition: color 0.2s;
 }
-body[data-view="home"] .yaver[data-state="listening"] .yaver-orb::after { text-shadow: 0 0 10px #22c98d, 0 0 24px #22c98d; }
-body[data-view="home"] .yaver-log p { font-size: 15px; font-weight: 300; }
-body[data-view="home"] .yaver-form { background: rgba(0, 10, 22, 0.6); border-color: rgba(127, 231, 255, 0.4); box-shadow: 0 0 30px rgba(47, 168, 255, 0.22); }
-body[data-view="home"] .yaver-form input { font-size: 16px; font-weight: 300; padding-top: 13px !important; padding-bottom: 13px !important; }
+body[data-view="home"] .yaver[data-state="listening"] .yaver-orb::after { color: var(--mono-red); }
+body[data-view="home"] .yaver[data-voice="off"] .yaver-orb::after { color: var(--mono-dim); }
+body[data-view="home"] .yaver-orb:hover::after { color: var(--mono-red); }
+body[data-view="home"] .yaver-orb:focus-visible { outline-offset: 6px; }
 
-/* Top: the name on the left, the clock on the right, no box. */
-.home-head { top: 26px; left: 34px; right: 34px; align-items: flex-start; gap: 20px; }
-.home-title { font: 700 32px/1 var(--font); letter-spacing: 0.5em; color: var(--text); text-shadow: var(--text-glow); }
-.home-title > span { font-weight: 200; letter-spacing: 0.3em; color: var(--accent); }
-.home-title small { display: flex; align-items: center; gap: 10px; margin-top: 9px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.55em; color: var(--accent); text-transform: uppercase; text-shadow: none; }
-.home-title .version { letter-spacing: 0.1em; font-size: 10px; padding: 1px 7px; border: 1px solid rgba(127, 231, 255, 0.3); border-radius: 999px; text-transform: none; }
-.home-ticker { flex: 1; margin-top: 8px; text-align: center; font-size: 11px; font-weight: 500; letter-spacing: 0.5em; text-transform: uppercase; color: var(--muted); }
-.home-ticker::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 12px 1px 0; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: holo-blink 2s ease-in-out infinite; }
-.home-ticker[data-state="thinking"]::before { background: #b4c8ff; box-shadow: 0 0 10px #b4c8ff; animation-duration: 0.6s; }
-.home-ticker[data-state="speaking"]::before { background: var(--accent); box-shadow: 0 0 10px var(--accent); animation-duration: 0.8s; }
-@keyframes holo-blink { 50% { opacity: 0.3; } }
-.home-clock { display: flex; flex-direction: column; align-items: flex-end; }
-.home-clock b { font: 200 40px/1 var(--font); color: var(--text); text-shadow: var(--text-glow); font-variant-numeric: tabular-nums; }
-.home-clock span { margin-top: 7px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.4em; color: var(--muted); }
-
-/* Floating, tilted hologram cards. */
-.sys-panel, .modules {
-  position: fixed;
-  top: 50%;
-  padding: 16px 18px;
-  border: 1px solid rgba(127, 231, 255, 0.35);
-  border-radius: 4px;
-  background: var(--holo);
-  box-shadow: var(--holo-glow);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  animation: holo-float 7s ease-in-out infinite;
+/* Shorter windows: a tighter list. */
+@media (max-height: 820px) and (min-width: 1001px) {
+  .modules .hud { padding: 12px 22px; }
+  .modules .hud span { font-size: 18px; gap: 4px; }
+  .modules h2 { padding-top: 14px; }
+  .sys-panel { padding-top: 14px; }
+  .sys-panel dl > div { padding: 6px 0; font-size: 14px; }
+  .sys-bars { display: none; }
 }
-.sys-panel { left: 6vw; width: 236px; transform: translateY(-62%) perspective(900px) rotateY(16deg); }
-.modules { right: 5vw; width: 290px; transform: translateY(-55%) perspective(900px) rotateY(-16deg); display: flex; flex-direction: column; gap: 2px; z-index: 2; animation: none; }
-@keyframes holo-float { 50% { translate: 0 -10px; } }
-.sys-panel h2, .modules h2 { margin: 0 0 10px; font: 500 10.5px/1 var(--font); letter-spacing: 0.5em; text-transform: uppercase; color: var(--accent); }
-.sys-panel dl { margin: 0; display: grid; }
-.sys-panel dl > div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(127, 231, 255, 0.1); font-size: 14px; }
-.sys-panel dt { color: var(--muted); }
-.sys-panel dd { margin: 0; color: var(--accent); font-weight: 500; text-shadow: 0 0 8px rgba(47, 168, 255, 0.8); font-variant-numeric: tabular-nums; }
-.sys-panel [data-level="live"] dd { color: #fff; }
-.sys-panel [data-level="off"] dd { color: var(--bad); text-shadow: 0 0 8px rgba(255, 122, 143, 0.6); }
-/* A small signal trace that comes alive while Yaver listens or talks. */
-.sys-bars { display: flex; align-items: center; gap: 2px; height: 28px; margin-top: 12px; }
-.sys-bars i { flex: 1; height: 2px; background: var(--accent); box-shadow: 0 0 6px var(--accent-2); opacity: 0.5; }
-body[data-core="listening"] .sys-bars i, body[data-core="speaking"] .sys-bars i, body[data-core="thinking"] .sys-bars i { animation: holo-bar 0.7s ease-in-out infinite alternate; opacity: 1; }
-body[data-core="listening"] .sys-bars i { background: var(--ok); }
-.sys-bars i:nth-child(3n) { animation-delay: -0.3s !important; }
-.sys-bars i:nth-child(3n + 1) { animation-delay: -0.5s !important; animation-duration: 0.5s !important; }
-.sys-bars i:nth-child(4n) { animation-delay: -0.15s !important; animation-duration: 0.9s !important; }
-@keyframes holo-bar { from { height: 2px; } to { height: 24px; } }
 
-.modules .hud {
-  position: relative;
-  inset: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 8px;
-  border: 0;
-  border-bottom: 1px solid rgba(127, 231, 255, 0.1);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 0.2s var(--ease), padding 0.25s var(--ease);
-}
-.modules .hud:last-child { border-bottom: 0; }
-.modules .hud:hover, .modules .hud:focus-visible { background: rgba(127, 231, 255, 0.14); padding-left: 14px; box-shadow: none; outline: none; }
-.modules .hud svg { width: 26px; height: 26px; flex: none; stroke: var(--accent); filter: drop-shadow(0 0 6px var(--accent-2)); }
-.modules .hud span { display: flex; flex-direction: column; gap: 1px; font-size: 15px; font-weight: 500; letter-spacing: 0.06em; }
-.modules .hud small { font-size: 12.5px; font-weight: 300; letter-spacing: 0; color: var(--muted); }
-.mod-n { display: none; }
-.modules .open-tutor svg { stroke: #ffd166; filter: drop-shadow(0 0 6px rgba(255, 209, 102, 0.8)); }
-
-/* Narrower windows: the cards stop tilting and sit in a row. */
-@media (max-width: 1100px) {
+/* Narrower windows: modules become a strip under the header, the core sits
+   in the space between it and the talk. */
+@media (max-width: 1000px) {
+  :root {
+    --head: 68px;
+    --mods: 74px;
+    --foot: 150px;
+    --top: calc(var(--head) + var(--mods));
+    --core-y: calc(var(--top) + (100dvh - var(--top) - var(--foot)) / 2);
+    --orb: min(154px, 18vh, calc((100dvh - var(--top) - var(--foot)) * 0.36), 30vw);
+  }
+  .home-head { grid-template-columns: repeat(3, 1fr); }
+  .home-head .hc:nth-child(4) { display: none; }
+  .hc { padding: 0 16px; }
   .sys-panel { display: none; }
   .modules {
-    top: 100px;
-    left: 20px;
-    right: 20px;
+    top: var(--head);
+    bottom: auto;
+    left: 0;
+    right: 0;
     width: auto;
-    transform: none;
-    animation: none;
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: 6px;
-    border-radius: 999px;
+    height: var(--mods);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 0;
+    border-bottom: 1px solid var(--mono-line);
   }
-  .modules h2, .modules .hud small { display: none; }
-  .modules .hud { flex: 1 1 0; justify-content: center; border: 0; border-radius: 999px; padding: 6px 10px; }
-  .modules .hud:hover { padding-left: 10px; }
-  .modules .hud span { font-size: 13px; }
-  .modules .hud svg { width: 20px; height: 20px; }
+  .modules h2 { display: none; }
+  .modules .hud { height: 100%; padding: 0 16px; border-bottom: 0; border-right: 1px solid var(--mono-line); }
+  .modules .hud:last-child { border-right: 0; }
+  .modules .hud span { font-size: 15px; gap: 5px; }
+  .modules .hud small { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .modules .hud em { font-size: 20px; }
+  body[data-view="home"] .yaver { left: 0; right: 0; padding: 0 16px 14px; gap: 10px; }
+  body[data-view="home"] .yaver-log { max-height: 12vh; }
+  body[data-view="home"] .yaver-log p { font-size: 15px; }
+  body[data-view="home"] .yaver-form input { padding: 13px 14px; font-size: 16px; }
 }
 @media (max-width: 640px) {
-  .home-ticker, .home-clock span { display: none; }
-  .home-title { font-size: 24px; }
-  .home-clock b { font-size: 28px; }
-  .modules { border-radius: 8px; }
-  .modules .hud { flex: 1 1 40%; }
+  :root { --mods: 112px; --foot: 170px; --orb: min(120px, 15vh, calc((100dvh - var(--top) - var(--foot)) * 0.36), 22vw); }
+  .home-head { grid-template-columns: 1fr 1fr; }
+  .home-head .hc-clock { display: none; }
+  .home-bg { grid-template-columns: 1fr 1fr; }
+  .home-bg i:nth-child(n + 3) { display: none; }
+  .modules { grid-template-columns: 1fr 1fr; }
+  .modules .hud { padding: 0 14px; border-bottom: 1px solid var(--mono-line); }
+  .modules .hud:nth-child(odd) { border-right: 0; }
+  .modules .hud:nth-child(n + 4) { border-bottom: 0; }
+  .modules .hud span { font-size: 14px; }
+  .modules .hud small { display: none; }
+  .modules .hud em { font-size: 18px; }
+  body[data-view="home"] .yaver-meta { gap: 4px 10px; }
+  body[data-view="home"] .yaver-switches { margin: 4px 0 0; width: 100%; justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sys-panel, .modules, .sys-bars i, .home-ticker::before { animation: none !important; }
+  .home-giant, .sys-bars i, .home-ticker::before { animation: none !important; }
+  .modules .hud::before, .modules .hud em { transition: none; }
 }
-.yaver-switch { white-space: nowrap; }
-body:not([data-view="home"]) .yaver-switch { letter-spacing: 0.08em; padding: 4px 10px; }
 
-/* ---- Robotics Academy: a hologram console over a glowing grid table ------ */
-
-.ac-top { padding: 10px 20px 10px 14px; }
-.ac-top .brand { font-size: 15px; }
-.ac-menu, .ac-lesson, .ac-info, .ac-code, .ac-scope, .sim-side, .sim-tabs, .sim-bin { border-color: rgba(127, 231, 255, 0.32); }
-.ac-menu { padding: 20px 20px 24px; }
-.ac-panel h1 { font-size: 26px; font-weight: 200; letter-spacing: 0.08em; text-shadow: var(--text-glow); margin-top: 6px; }
-.ac-panel h2 { font-weight: 500; letter-spacing: 0.04em; font-size: 16px; margin-top: 26px; }
-.ac-panel h2 span { font-size: 10px; color: var(--accent); margin-bottom: 4px; }
-.ac-lead { color: var(--muted); font-weight: 300; }
-.ac-cards { gap: 8px; }
-.ac-card, .ac-menu button.ac-card {
-  position: relative;
-  border-radius: 2px;
-  padding: 11px 12px 11px 10px;
-  border: 1px solid rgba(127, 231, 255, 0.16);
-  border-left: 2px solid rgba(127, 231, 255, 0.55);
-  background: linear-gradient(90deg, rgba(127, 231, 255, 0.09), rgba(127, 231, 255, 0.015));
-  box-shadow: none;
+/* Off the home screen Yaver folds down to the corner core, so he never covers a
+   lesson panel or the Tutor's board. Hovering the core (or talking, or a
+   focused text box) opens the chat, the text box and the switches again. */
+body:not([data-view="home"]) .yaver-brain,
+body:not([data-view="home"]) .yaver-voice { display: none; }
+body:not([data-view="home"]) #yaver[data-state="idle"]:not(:hover):not(:focus-within) :is(.yaver-log, .yaver-form, .yaver-meta, .yaver-switches) {
+  display: none;
 }
-.ac-card:hover, .ac-card.hand-hover {
-  transform: translateX(4px);
-  border-color: rgba(127, 231, 255, 0.5);
-  border-left-color: #fff;
-  background: linear-gradient(90deg, rgba(127, 231, 255, 0.22), rgba(127, 231, 255, 0.04));
-  box-shadow: 0 0 24px rgba(47, 168, 255, 0.25);
-}
-.ac-card strong { font-weight: 500; font-size: 14px; letter-spacing: 0.02em; }
-.ac-card small { font-weight: 300; }
-.ac-num {
-  border-radius: 0;
-  width: 30px; height: 30px;
-  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
-  background: rgba(127, 231, 255, 0.18);
-  color: #fff;
-  font-weight: 600;
-  text-shadow: var(--text-glow);
-}
-.ac-card.done .ac-num { background: rgba(90, 255, 190, 0.25); color: var(--ok); }
-.ac-sim-card, .ac-menu .ac-sim-card { border-left-color: var(--ok); background: linear-gradient(90deg, rgba(90, 255, 190, 0.12), rgba(90, 255, 190, 0.02)); }
-.ac-btn { border-radius: 2px; letter-spacing: 0.06em; }
-.ac-btn.primary { background: rgba(127, 231, 255, 0.2); box-shadow: 0 0 16px rgba(47, 168, 255, 0.35); }
-.ac-dot { border-radius: 0; height: 4px; }
-.ac-dot.on { box-shadow: 0 0 8px var(--accent); }
-.ac-hint { letter-spacing: 0.06em; color: rgba(127, 231, 255, 0.6); }
-
-/* ---- Tutor room: a hologram projector and a console beside it ------------- */
-
-#tutor { background: radial-gradient(ellipse 70% 60% at 62% 45%, #001426 0%, #000308 70%); }
-.tu-side { flex-basis: 360px; padding: 18px 18px 16px; gap: 14px; }
-.tu-head { padding-bottom: 12px; border-bottom: 1px solid rgba(127, 231, 255, 0.14); }
-.tu-head .brand { font-size: 14px; }
-.tu-key { background: rgba(0, 10, 22, 0.55); border: 1px solid rgba(255, 209, 102, 0.3); border-left: 2px solid #ffd166; font-weight: 300; }
-.tu-key b, .tu-key strong { font-weight: 600; }
-.tu-title { font-size: 22px; font-weight: 300; letter-spacing: 0.03em; text-shadow: var(--text-glow); }
-.tu-say { font-weight: 300; font-size: 15px; }
-.tu-chip { border-radius: 2px; border: 1px solid rgba(127, 231, 255, 0.18); border-left: 2px solid rgba(127, 231, 255, 0.55); background: linear-gradient(90deg, rgba(127, 231, 255, 0.09), rgba(127, 231, 255, 0.015)); font-weight: 400; }
-.tu-chip::before { content: "◇ "; color: var(--accent); text-shadow: var(--text-glow); }
-.tu-chip:hover { border-left-color: #fff; background: linear-gradient(90deg, rgba(127, 231, 255, 0.2), rgba(127, 231, 255, 0.04)); transform: translateX(3px); }
-.tu-ask input { border-radius: 999px; padding: 10px 16px; background: rgba(0, 10, 22, 0.6); }
-.tu-ask button { border-radius: 999px; padding: 8px 18px; background: rgba(127, 231, 255, 0.18); box-shadow: 0 0 16px rgba(47, 168, 255, 0.3); }
-.tu-stage { background: transparent; border-color: rgba(127, 231, 255, 0.22); }
-.tu-frame { background: #000308; }
-.tu-empty {
-  background:
-    radial-gradient(ellipse 45% 40% at 50% 30%, rgba(47, 168, 255, 0.2), transparent 70%),
-    radial-gradient(ellipse 60% 18% at 50% 100%, rgba(47, 168, 255, 0.14), transparent 70%),
-    repeating-linear-gradient(180deg, rgba(127, 231, 255, 0.025) 0 1px, transparent 1px 4px);
-}
-.tu-holo { display: block; width: 100%; height: min(260px, 30vh); margin: -20px auto 4px; pointer-events: none; }
-.tu-empty-in { max-width: 640px; }
-.tu-empty h2 { font-size: 30px; }
-.tu-starters { gap: 10px; }
-.tu-starters .tu-chip { padding: 11px 14px; }
-
-/* The Claude model picker: a small lit switch. */
-.tu-model { font-size: 10.5px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
-.tu-seg { border-color: rgba(255, 209, 102, 0.3); background: rgba(0, 10, 22, 0.6); box-shadow: inset 0 0 10px rgba(255, 209, 102, 0.06); }
-.tu-seg button { letter-spacing: 0.12em; text-transform: uppercase; font-size: 10.5px; font-weight: 500; box-shadow: none; padding: 4px 11px; }
-.tu-seg button:hover { background: rgba(255, 209, 102, 0.08); box-shadow: none; }
-.tu-seg button[aria-pressed="true"] { background: rgba(255, 209, 102, 0.2); color: #ffe2a0; text-shadow: 0 0 8px rgba(255, 209, 102, 0.8); box-shadow: 0 0 12px rgba(255, 209, 102, 0.25); }

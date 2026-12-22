@@ -3,7 +3,7 @@
 // picking. Units are centimetres, so parts are modelled at their real size.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { tween, ease, stopTweens } from "./anim.js?v=35";
+import { tween, ease, stopTweens } from "./anim.js?v=36";
 
 const tmp = new THREE.Vector3();
 
@@ -39,8 +39,8 @@ export class Stage {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#010913");
-    this.scene.fog = new THREE.Fog("#010913", 90, 260);
+    this.scene.background = new THREE.Color("#000000");
+    this.scene.fog = new THREE.Fog("#000000", 90, 260);
     // A soft studio room reflected in metal pins, chips and solder.
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -50,7 +50,7 @@ export class Stage {
     // The pose the camera is at, and the one it glides toward.
     this.pose = { x: 0, y: 2, z: 0, theta: 0.5, phi: 1.0, radius: 30 };
 
-    this.scene.add(new THREE.HemisphereLight("#cfe8ff", "#06182a", 0.55));
+    this.scene.add(new THREE.HemisphereLight("#f1efe9", "#1a1a1a", 0.55));
     const key = new THREE.DirectionalLight("#ffffff", 2.2);
     key.position.set(30, 60, 40);
     key.castShadow = true;
@@ -59,7 +59,7 @@ export class Stage {
     Object.assign(key.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 });
     key.shadow.bias = -0.0004;
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight("#7cc7ff", 0.8);
+    const rim = new THREE.DirectionalLight("#f1efe9", 0.6);
     rim.position.set(-40, 25, -50);
     this.scene.add(rim);
 
@@ -288,26 +288,31 @@ export function dispose(obj) {
   });
 }
 
-// The bench: a dark hologram table with a glowing centimetre grid, to match
-// the rest of Mark II.
+// The bench: a black slab with a hairline bone-white centimetre grid and two
+// signal-red axis lines, to match Mark II's Monolith look.
 function makeBench() {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
   const g = c.getContext("2d");
-  g.fillStyle = "#03111d";
+  g.fillStyle = "#050505";
   g.fillRect(0, 0, 1024, 1024);
   for (let i = 0; i <= 64; i++) {
     const p = i * 16;
-    g.strokeStyle = i % 10 === 0 ? "rgba(127,231,255,0.55)" : i % 5 === 0 ? "rgba(127,231,255,0.26)" : "rgba(127,231,255,0.1)";
+    g.strokeStyle = i % 10 === 0 ? "rgba(241,239,233,0.32)" : i % 5 === 0 ? "rgba(241,239,233,0.16)" : "rgba(241,239,233,0.06)";
     g.lineWidth = i % 10 === 0 ? 2 : 1;
     g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 1024); g.stroke();
     g.beginPath(); g.moveTo(0, p); g.lineTo(1024, p); g.stroke();
   }
+  // Two red accent lines along the near and left edges of the mat.
+  g.strokeStyle = "rgba(255,59,31,0.85)";
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, 1008); g.lineTo(1024, 1008); g.stroke();
+  g.beginPath(); g.moveTo(16, 0); g.lineTo(16, 1024); g.stroke();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  // The grid lines glow a little on their own, like light on glass.
-  const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.4, roughness: 0.6, metalness: 0.1 });
+  // The grid lines carry a little light of their own so they read in the dark.
+  const mat = new THREE.MeshStandardMaterial({ map: tex, color: "#2a2a2a", emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.4, roughness: 0.6, metalness: 0.1 });
   const mat3 = new THREE.Mesh(new THREE.BoxGeometry(64, 0.4, 64), mat);
   mat3.position.y = -0.2;
   mat3.receiveShadow = true;
@@ -315,7 +320,7 @@ function makeBench() {
   const group = new THREE.Group();
   group.add(mat3);
   // A dim desk around the mat.
-  const desk = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: "#010913" }));
+  const desk = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: "#000000" }));
   desk.rotation.x = -Math.PI / 2;
   desk.position.y = -0.41;
   desk.receiveShadow = true;
@@ -424,8 +429,8 @@ class Labels {
     if (key === this.drawnKey) return;
     this.drawnKey = key;
     ctx.clearRect(0, 0, this.stage.width, this.stage.height);
-    ctx.strokeStyle = "rgba(124, 214, 255, 0.75)";
-    ctx.fillStyle = "#9fe3ff";
+    ctx.strokeStyle = "rgba(241, 239, 233, 0.6)";
+    ctx.fillStyle = "#ff3b1f";
     ctx.lineWidth = 1.2;
     for (let i = 0; i < lines.length; i += 4) {
       const [px, py, lx, ly] = [lines[i] / 2, lines[i + 1] / 2, lines[i + 2] / 2, lines[i + 3] / 2];

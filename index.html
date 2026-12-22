@@ -4,18 +4,20 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Yaver Mark II</title>
-  <link rel="stylesheet" href="style.css?v=35" />
-  <link rel="stylesheet" href="academy.css?v=35" />
-  <link rel="stylesheet" href="tutor.css?v=35" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="src/ui/hud.css?v=35" />
+  <link rel="stylesheet" href="style.css?v=36" />
+  <link rel="stylesheet" href="academy.css?v=36" />
+  <link rel="stylesheet" href="tutor.css?v=36" />
+  <link rel="preload" href="src/ui/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="src/ui/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="src/ui/hud.css?v=36" />
+  <link rel="stylesheet" href="src/ui/mono-pages.css?v=36" />
+  <link rel="stylesheet" href="src/ui/voice.css?v=36" />
   <!-- Installable as its own app (separate from the main Yaver app). -->
   <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="theme-color" content="#07090f" />
-  <link rel="icon" href="icons/yaver2c.svg?v=35" type="image/svg+xml" />
-  <link rel="icon" href="icons/yaver2c-64.png?v=35" sizes="64x64" />
-  <link rel="apple-touch-icon" href="icons/yaver2c-apple-180.png?v=35" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="icons/yaver2c.svg?v=36" type="image/svg+xml" />
+  <link rel="icon" href="icons/yaver2c-64.png?v=36" sizes="64x64" />
+  <link rel="apple-touch-icon" href="icons/yaver2c-apple-180.png?v=36" />
   <script type="importmap">
     {
       "imports": {
@@ -27,14 +29,17 @@
   </script>
 </head>
 <body data-view="home">
-  <!-- Home: Yaver in the middle of a heads-up display. The status panel and
-       clock are filled in by src/ui/hud.js. -->
-  <div class="home-bg" aria-hidden="true"><i class="holo-beam"></i><i class="holo-base"></i></div>
-  <canvas id="holo-cloud" class="home-only" aria-hidden="true"></canvas>
+  <!-- Home: Monolith. A hairline grid, Yaver's name in giant type, his core
+       (a black hole drawn by src/ui/core.js) in the middle, the systems on
+       the left and the modules on the right. The status, clock and systems
+       are filled in by src/ui/hud.js. -->
+  <div class="home-bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="home-giant home-only" aria-hidden="true">YAVER</div>
   <header class="home-head home-only">
-    <div class="home-title">YAVER <span>MARK II</span><small>Holographic assistant <span class="app-version version"></span></small></div>
-    <div class="home-ticker" id="home-ticker">SYSTEMS ONLINE</div>
-    <div class="home-clock"><b id="home-time">--:--</b><span id="home-date"></span></div>
+    <div class="hc"><small>Assistant</small><div class="home-title">YAVER <span>MARK II</span></div></div>
+    <div class="hc hc-live"><small>Status</small><b class="home-ticker" id="home-ticker">Standing by</b></div>
+    <div class="hc hc-clock"><small>Local time</small><b id="home-time">--:--</b><span id="home-date"></span></div>
+    <div class="hc"><small>Session</small><b>Build <span class="app-version version"></span></b></div>
   </header>
 
   <aside class="sys-panel home-only" aria-label="Yaver status">
@@ -53,26 +58,22 @@
     <h2>Modules</h2>
     <button class="hud open-studio" id="open-studio" title="Open the 3D Studio (or say &quot;open the studio&quot;)">
       <i class="mod-n">01</i>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z M3.5 7 12 11.5 20.5 7 M12 11.5v10" /></svg>
-      <span>3D Studio<small>Build in 3D with your hands</small></span>
+      <span>3D Studio<small>Build in 3D with your hands</small></span><em aria-hidden="true">→</em>
     </button>
 
     <button class="hud open-academy" id="open-academy" title="Robotics course and robot simulator (or say &quot;open the course&quot;)">
       <i class="mod-n">02</i>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="7" width="12" height="10" rx="2" /><path d="M9 7V4M15 7V4M6 11H3M6 14H3M18 11h3M18 14h3M9 17v3M15 17v3" /><circle cx="10" cy="12" r="1.2" /><circle cx="14" cy="12" r="1.2" /></svg>
-      <span>Robotics Academy<small>Lessons, your kit, robot sim</small></span>
+      <span>Academy<small>Robotics lessons, your kit, sim</small></span><em aria-hidden="true">→</em>
     </button>
 
     <a class="hud open-gym" id="open-gym" href="gym/" title="CaliCoach: calisthenics form coach with the camera (or say &quot;open the gym&quot;)">
       <i class="mod-n">03</i>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12" /></svg>
-      <span>CaliCoach<small>Form coach with the camera</small></span>
+      <span>CaliCoach<small>Form coach with the camera</small></span><em aria-hidden="true">→</em>
     </a>
 
     <button class="hud open-tutor" id="open-tutor" title="Ask anything: your tutor shows it, and you work on it together (or say &quot;show me how a servo works&quot;)">
       <i class="mod-n">04</i>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4M7 12l3-3 2 2 4-4" /></svg>
-      <span>Tutor<small>Ask Claude, see it on a board</small></span>
+      <span>Tutor<small>Ask Claude, see it on a board</small></span><em aria-hidden="true">→</em>
     </button>
   </nav>
 
@@ -127,7 +128,8 @@
       </form>
     </div>
     <form class="hud yaver-form" id="yaver-form">
-      <input id="yaver-text" autocomplete="off" placeholder='Say "Yaver…", hold Space, or type' />
+      <input id="yaver-text" autocomplete="off" placeholder="Click the core to talk, or type" />
+      <button type="submit" class="yaver-send">Send</button>
     </form>
     <div class="yaver-foot">
       <div class="yaver-meta">
@@ -138,11 +140,16 @@
           <button type="button" class="yaver-link" id="yaver-key-link" hidden title="Free: makes Yaver answer instantly, in Google's natural voice">Add free Gemini key</button>
           <button type="button" class="yaver-link" id="yaver-connect" hidden title="Free, one click: makes Yaver much faster and smarter">Connect cloud brain</button>
           <button type="button" class="yaver-link" id="yaver-text-toggle">Show text</button>
+          <button type="button" class="yaver-link yaver-stop" id="yaver-stop" hidden title="Stop listening now (or click the core again)">Stop listening</button>
         </div>
         <div class="yaver-switches">
-          <button type="button" class="yaver-switch" id="switch-voice" aria-pressed="true" title="Turn Yaver's listening and voice on or off">
+          <button type="button" class="yaver-switch" id="switch-voice" aria-pressed="true" title="Yaver speaks its replies, and you can talk by clicking the core or pressing Space. Off: silent, typing only">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
             <span>Voice</span><b>On</b>
+          </button>
+          <button type="button" class="yaver-switch" id="switch-wake" aria-pressed="false" title="Keep the microphone on and wake Yaver by saying its name">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
+            <span>Always listen</span><b>Off</b>
           </button>
           <button type="button" class="yaver-switch" id="switch-hands" aria-pressed="true" title="Turn the hand-control camera on or off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2" /><path d="M16 10.5 21 8v8l-5-2.5" /></svg>
@@ -150,15 +157,7 @@
           </button>
         </div>
       </div>
-      <button class="yaver-orb" id="yaver-orb" title="Talk to Yaver (or hold Space)" aria-label="Talk to Yaver">
-        <svg class="orb-hud" viewBox="0 0 200 200" aria-hidden="true">
-          <circle class="oh-ticks" cx="100" cy="100" r="97" />
-          <g class="oh-spin-a"><circle class="oh-seg" cx="100" cy="100" r="88" /></g>
-          <circle class="oh-thin" cx="100" cy="100" r="80" />
-          <g class="oh-spin-b"><circle class="oh-arc" cx="100" cy="100" r="73" /></g>
-          <circle class="oh-fine" cx="100" cy="100" r="64" />
-        </svg>
-        <span class="ring r1"></span><span class="ring r2"></span><span class="core"></span>
+      <button class="yaver-orb" id="yaver-orb" title="Talk to Yaver (or press Space)" aria-label="Talk to Yaver">
       </button>
     </div>
   </section>
@@ -183,7 +182,7 @@
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
     })();
   </script>
-  <script type="module" src="src/app.js?v=35"></script>
-  <script type="module" src="src/ui/hud.js?v=35"></script>
+  <script type="module" src="src/app.js?v=36"></script>
+  <script type="module" src="src/ui/hud.js?v=36"></script>
 </body>
 </html>

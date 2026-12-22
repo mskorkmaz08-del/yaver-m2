@@ -1,4 +1,4 @@
-import { synth as geminiSynth } from "./gemini.js?v=35";
+import { synth as geminiSynth } from "./gemini.js?v=36";
 
 // Listening and speaking, with no keys needed. Listening uses Chrome's speech
 // recognition (Chrome sends the audio to Google to turn it into text);
@@ -16,6 +16,7 @@ export class Listener extends EventTarget {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     this.supported = Boolean(SR);
     this.enabled = false;
+    this.always = false;   // "Always listen": the mic stays on, waiting for "Yaver"
     this.paused = false;   // while Yaver is speaking, so it doesn't hear itself
     this.mode = "wake";    // "wake": waiting for "Yaver"; "command": taking a request
     if (!SR) return;
@@ -57,7 +58,24 @@ export class Listener extends EventTarget {
 
   stop() {
     this.enabled = false;
+    clearTimeout(this.commandTimer);
+    clearTimeout(this.silenceTimer);
     this.rec?.abort();
+  }
+
+  // "Always listen" on: the microphone stays on and waits for "Yaver". Off:
+  // it's only on for a turn started by listenNow() (and its follow-up), and
+  // stops by itself when the turn is over.
+  setAlways(on) {
+    this.always = on;
+    if (on) { this.start(); if (this.mode !== "command") this.setMode("wake"); }
+    else if (this.mode !== "command") this.stop();
+  }
+
+  // Ends the turn now (the stop button, a second click): back to waiting for
+  // "Yaver", or the microphone off.
+  cancel() {
+    this.setMode("wake");
   }
 
   pause(on) {
@@ -71,7 +89,8 @@ export class Listener extends EventTarget {
   // so it's a normal back-and-forth conversation.
   followUp() {
     this.setMode("command", FOLLOW_UP_MS);
-    if (this.paused) this.pause(false);
+    if (!this.enabled) this.start();
+    else if (this.paused) this.pause(false);
   }
 
   // Skip the wake word: take the next thing said as a request (the orb
@@ -88,6 +107,8 @@ export class Listener extends EventTarget {
     clearTimeout(this.silenceTimer);
     if (mode === "command") {
       this.commandTimer = setTimeout(() => { this.setMode("wake"); }, timeout);
+    } else if (!this.always && this.enabled) {
+      this.stop(); // the turn is over: without "Always listen", the mic goes off
     }
     this.emit("mode", mode);
   }
@@ -254,7 +275,7 @@ class NeuralSpeaker extends EventTarget {
   // voice is available.
   loadKokoro() {
     if (this.worker) return;
-    this.worker = new Worker(new URL("./tts-worker.js?v=35", import.meta.url), { type: "module" });
+    this.worker = new Worker(new URL("./tts-worker.js?v=36", import.meta.url), { type: "module" });
     this.worker.onmessage = ({ data }) => {
       if (data.type === "progress") this.dispatchEvent(new CustomEvent("progress", { detail: data.pct }));
       else if (data.type === "ready") { this.kokoroReady = true; this.dispatchEvent(new Event("ready")); }

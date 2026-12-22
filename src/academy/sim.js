@@ -8,10 +8,10 @@
 // wiring: no common ground, a motor on the wrong pins or a wire to the wrong
 // GPIO behave just as they would on the bench.
 import * as THREE from "three";
-import { tween, ease } from "./anim.js?v=35";
-import * as P from "./parts.js?v=35";
-import { SketchRunner } from "./sketch.js?v=35";
-import { dispose } from "./stage.js?v=35";
+import { tween, ease } from "./anim.js?v=36";
+import * as P from "./parts.js?v=36";
+import { SketchRunner } from "./sketch.js?v=36";
+import { dispose } from "./stage.js?v=36";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -715,7 +715,7 @@ export class Simulator {
   dragWire(start) {
     const from = start.part.localToWorld(start.pin.pos.clone());
     const geo = new THREE.BufferGeometry().setFromPoints([from, from]);
-    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: "#4cc9ff", dashSize: 0.4, gapSize: 0.25, depthTest: false }));
+    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: "#ff3b1f", dashSize: 0.4, gapSize: 0.25, depthTest: false }));
     line.renderOrder = 20;
     line.userData.noPick = true;
     this.stage.root.add(line);
