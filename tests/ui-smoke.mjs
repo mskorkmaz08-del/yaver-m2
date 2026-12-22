@@ -167,7 +167,8 @@ for (const size of SIZES) {
     await page.click("#yaver-text-toggle");
   }
 
-  for (const sel of KEY) {
+  // Phones drop the header clock on purpose (the header is one line there).
+  for (const sel of KEY.filter((k) => size.width > 640 || k !== "#home-time")) {
     let b = await box(page, sel);
     if (!b) { check(false, `${tag}: ${sel} exists`); continue; }
     if (b.shown && (b.top < -1 || b.bottom > b.vh + 1)) {

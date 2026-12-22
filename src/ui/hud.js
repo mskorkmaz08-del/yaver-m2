@@ -27,7 +27,9 @@ function update() {
   const state = yaver?.dataset.state || "idle";
   const voiceOn = yaver?.dataset.voice !== "off" && pressed("switch-voice");
   row("core", CORE[state] || state, state === "idle" ? "ok" : "live");
-  row("voice", voiceOn ? "On" : "Off", voiceOn ? "ok" : "off");
+  // The mic is never always-on unless he turns on "Always listen".
+  const always = voiceOn && yaver?.dataset.wake === "on";
+  row("voice", !voiceOn ? "Off" : always ? "Always listening" : "Tap to talk", voiceOn ? "ok" : "off");
   const vision = pressed("switch-hands");
   row("vision", vision ? "On" : "Off", vision ? "ok" : "off");
   row("link", navigator.onLine ? "Online" : "Offline", navigator.onLine ? "ok" : "off");
@@ -54,8 +56,8 @@ function tick() {
   row("uptime", `${h ? pad(h) + ":" : ""}${pad(Math.floor(up / 60) % 60)}:${pad(up % 60)}`);
 }
 
-if (yaver) new MutationObserver(update).observe(yaver, { attributes: true, attributeFilter: ["data-state", "data-voice"] });
-for (const id of ["switch-voice", "switch-hands"]) {
+if (yaver) new MutationObserver(update).observe(yaver, { attributes: true, attributeFilter: ["data-state", "data-voice", "data-wake"] });
+for (const id of ["switch-voice", "switch-wake", "switch-hands"]) {
   const el = $(id);
   if (el) new MutationObserver(update).observe(el, { attributes: true, attributeFilter: ["aria-pressed"] });
 }
