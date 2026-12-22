@@ -4,13 +4,33 @@
 # "Yaver-Mark-II-Mac.zip" to the "mac-latest" release.
 name: Mac app
 
-# Every push: the app carries the web app inside, so any change to it means a new app.
+# Every push that changes what goes inside the app (the web app, its icons, the
+# Swift app, this file) builds a new app; from main it is published and every
+# installed copy updates itself. Pushes that only change docs or tests don't, so
+# the app doesn't restart for nothing.
 on:
   push:
+    paths:
+      - "index.html"
+      - "*.css"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "icons/**"
+      - "src/**"
+      - "gym/**"
+      - "mini-yaver/**"
+      - "mac/**"
+      - ".github/workflows/mac-app.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# A newer push stops an older build of the same branch, so the newest build is
+# published first (the publish step also never lowers version.txt).
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -126,10 +146,12 @@ jobs:
           kill $HOLD || true
           pkill -f YaverMarkII || true; sleep 1
 
-      - name: Self-update test (a pretend newer build is served locally; the app swaps itself and reopens)
+      - name: Self-update test (a pretend newer build is served locally; the app, opened like from the Dock, swaps itself and reopens)
         run: |
           set -euo pipefail
-          pkill -f YaverMarkII || true
+          pkill -f YaverMarkII || true; sleep 1
+          LOG=~/Library/Application\ Support/Yaver\ Mark\ II/app.log
+          : > "$LOG"
           T="$RUNNER_TEMP/updtest"; rm -rf "$T"; mkdir -p "$T/apps" "$T/release" "$T/new"
           ditto "$RUNNER_TEMP/Yaver Mark II.app" "$T/apps/Yaver Mark II.app"
           NEXT=$(( ${{ github.run_number }} + 1 ))
@@ -140,16 +162,25 @@ jobs:
           echo "$NEXT" > "$T/release/version.txt"
           (cd "$T/release" && python3 -m http.server 8799 >/dev/null 2>&1 &)
           sleep 1
-          YAVER_UPDATE_URL=http://127.0.0.1:8799/ "$T/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" &
+          # Opened with "open" (as from the Dock or Finder), so the install script must outlive the app.
+          launchctl setenv YAVER_UPDATE_URL http://127.0.0.1:8799/
+          open "$T/apps/Yaver Mark II.app"
           for i in $(seq 1 90); do
             V=$(plutil -extract CFBundleVersion raw "$T/apps/Yaver Mark II.app/Contents/Info.plist" 2>/dev/null || echo 0)
             [ "$V" = "$NEXT" ] && break; sleep 2
           done
-          grep "update" ~/Library/Application\ Support/Yaver\ Mark\ II/app.log | tail -5 || true
+          sleep 8
+          launchctl unsetenv YAVER_UPDATE_URL
+          grep -i "update" "$LOG" | tail -20 || true
           test "$V" = "$NEXT"
-          test ! -e "$T/apps/Yaver Mark II.app.old"
-          sleep 5; pgrep -f "updtest/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" && echo "UPDATED AND REOPENED"
-          pkill -f YaverMarkII || true
+          grep -q "update: build $NEXT unpacked and checked" "$LOG"
+          grep -q "updater: put build $NEXT at $T/apps/Yaver Mark II.app" "$LOG"
+          grep -q "updater: opened $T/apps/Yaver Mark II.app" "$LOG"
+          # Nothing half-done left next to it.
+          test -z "$(ls -A "$T/apps" | grep -v '^Yaver Mark II.app$' || true)"
+          pgrep -f "updtest/apps/Yaver Mark II.app/Contents/MacOS/YaverMarkII" && echo "UPDATED AND REOPENED"
+          grep -q "now running build $NEXT" "$LOG"
+          pkill -f YaverMarkII || true; sleep 1
 
       - name: Move test (opened from another folder, the app moves itself into Applications)
         run: |
@@ -197,7 +228,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view mac-latest >/dev/null 2>&1 || gh release create mac-latest --prerelease --title "Yaver Mark II for Mac (latest build)" --notes "Download Yaver-Mark-II-Mac.zip, double-click it, drag Yaver Mark II into Applications and open it. The first time: System Settings → Privacy & Security → Open Anyway."
+          set -euo pipefail
+          BUILD=${{ github.run_number }}
+          BASE="https://github.com/${{ github.repository }}/releases/download/mac-latest"
+          # Never lower version.txt (an older build finishing after a newer one).
+          CUR=$(curl -fsSL "$BASE/version.txt?t=$(date +%s)" 2>/dev/null | tr -dc 0-9 || true)
+          if [ -n "$CUR" ] && [ "$CUR" -ge "$BUILD" ]; then echo "The release already has build $CUR; not publishing $BUILD."; exit 0; fi
           gh release upload mac-latest "$RUNNER_TEMP/Yaver-Mark-II-Mac.zip" --clobber
-          # version.txt goes last: installed apps see the new build only once its zip is up.
-          echo "${{ github.run_number }}" > "$RUNNER_TEMP/version.txt"
+          # version.txt goes last, once the new zip can really be downloaded: installed
+          # apps see the new build only when its zip is there.
+          WANT=$(stat -f %z "$RUNNER_TEMP/Yaver-Mark-II-Mac.zip")
+          for i in $(seq 1 30); do
+            GOT=$(curl -fsSL -o /dev/null -w '%{size_download}' "$BASE/Yaver-Mark-II-Mac.zip?build=$BUILD" 2>/dev/null || echo 0)
+            [ "$GOT" = "$WANT" ] && break; echo "zip not served yet ($GOT of $WANT bytes)"; sleep 10
+          done
+          test "$GOT" = "$WANT"
+          echo "$BUILD" > "$RUNNER_TEMP/version.txt"
           gh release upload mac-latest "$RUNNER_TEMP/version.txt" --clobber
+          echo "Published build $BUILD."
