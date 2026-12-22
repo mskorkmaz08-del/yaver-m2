@@ -11,6 +11,7 @@
   <link rel="preload" href="src/ui/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="src/ui/hud.css?v=36" />
   <link rel="stylesheet" href="src/ui/mono-pages.css?v=36" />
+  <link rel="stylesheet" href="src/ui/voice.css?v=36" />
   <!-- Installable as its own app (separate from the main Yaver app). -->
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#000000" />
@@ -127,7 +128,7 @@
       </form>
     </div>
     <form class="hud yaver-form" id="yaver-form">
-      <input id="yaver-text" autocomplete="off" placeholder='Say "Yaver…", hold Space, or type' />
+      <input id="yaver-text" autocomplete="off" placeholder="Click the core to talk, or type" />
       <button type="submit" class="yaver-send">Send</button>
     </form>
     <div class="yaver-foot">
@@ -139,11 +140,16 @@
           <button type="button" class="yaver-link" id="yaver-key-link" hidden title="Free: makes Yaver answer instantly, in Google's natural voice">Add free Gemini key</button>
           <button type="button" class="yaver-link" id="yaver-connect" hidden title="Free, one click: makes Yaver much faster and smarter">Connect cloud brain</button>
           <button type="button" class="yaver-link" id="yaver-text-toggle">Show text</button>
+          <button type="button" class="yaver-link yaver-stop" id="yaver-stop" hidden title="Stop listening now (or click the core again)">Stop listening</button>
         </div>
         <div class="yaver-switches">
-          <button type="button" class="yaver-switch" id="switch-voice" aria-pressed="true" title="Turn Yaver's listening and voice on or off">
+          <button type="button" class="yaver-switch" id="switch-voice" aria-pressed="true" title="Yaver speaks its replies, and you can talk by clicking the core or pressing Space. Off: silent, typing only">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
             <span>Voice</span><b>On</b>
+          </button>
+          <button type="button" class="yaver-switch" id="switch-wake" aria-pressed="false" title="Keep the microphone on and wake Yaver by saying its name">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></svg>
+            <span>Always listen</span><b>Off</b>
           </button>
           <button type="button" class="yaver-switch" id="switch-hands" aria-pressed="true" title="Turn the hand-control camera on or off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2" /><path d="M16 10.5 21 8v8l-5-2.5" /></svg>
@@ -151,7 +157,7 @@
           </button>
         </div>
       </div>
-      <button class="yaver-orb" id="yaver-orb" title="Talk to Yaver (or hold Space)" aria-label="Talk to Yaver">
+      <button class="yaver-orb" id="yaver-orb" title="Talk to Yaver (or press Space)" aria-label="Talk to Yaver">
       </button>
     </div>
   </section>

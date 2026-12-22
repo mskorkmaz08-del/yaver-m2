@@ -1,9 +1,19 @@
-// Two on/off switches, remembered in this browser: "voice" (Yaver listening
-// and speaking) and "hands" (the camera that follows your hands). Both start on.
-const KEYS = { voice: "yaver-voice-on", hands: "yaver-hands-on" };
+// On/off switches, remembered in this browser:
+//  - "voice": Yaver speaks its replies, and you can talk to it by clicking the
+//    core or pressing Space (one turn at a time, the mic stops by itself). On
+//    unless turned off.
+//  - "wake": always listen for "Yaver" (the microphone stays on). Off unless
+//    turned on: a new key, so the old always-on default never turns it on.
+//  - "hands": the camera that follows your hands in the studio. On unless
+//    turned off.
+const KEYS = { voice: "yaver-voice-on", wake: "yaver-wake-on", hands: "yaver-hands-on" };
+const DEFAULT_ON = { voice: true, wake: false, hands: true };
 
 export function isOn(name) {
-  try { return localStorage.getItem(KEYS[name]) !== "0"; } catch { return true; }
+  try {
+    const v = localStorage.getItem(KEYS[name]);
+    return v === null ? DEFAULT_ON[name] : v !== "0";
+  } catch { return DEFAULT_ON[name]; }
 }
 
 export function setOn(name, on) {
