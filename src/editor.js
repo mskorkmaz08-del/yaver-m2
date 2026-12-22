@@ -51,22 +51,22 @@ export class Editor extends EventTarget {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#07090f");
-    this.scene.fog = new THREE.Fog("#07090f", 14, 30);
+    this.scene.background = new THREE.Color("#000000");
+    this.scene.fog = new THREE.Fog("#000000", 14, 30);
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
     this.target = new THREE.Vector3(0, 0.5, 0);
     this.orbit = { theta: 0.6, phi: 1.1, radius: 7 };
     this.updateCamera();
 
-    this.scene.add(new THREE.HemisphereLight("#bfe6ff", "#10141c", 0.9));
+    this.scene.add(new THREE.HemisphereLight("#f1efe9", "#151515", 0.9));
     const sun = new THREE.DirectionalLight("#ffffff", 1.4);
     sun.position.set(4, 8, 5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     this.scene.add(sun);
 
-    const grid = new THREE.GridHelper(20, 40, "#1f6f99", "#16263a");
+    const grid = new THREE.GridHelper(20, 40, "#8a2a1a", "#222120");
     this.scene.add(grid);
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(20, 20),

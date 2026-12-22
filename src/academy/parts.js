@@ -25,7 +25,7 @@ export const MAT = {
   rubber: shared(new THREE.MeshStandardMaterial({ color: "#1c1c1e", roughness: 0.95 })),
   hole: shared(new THREE.MeshStandardMaterial({ color: "#050505", roughness: 1 })),
   ceramic: shared(new THREE.MeshStandardMaterial({ color: "#c9b68d", roughness: 0.7 })),
-  marker: shared(new THREE.MeshBasicMaterial({ color: "#4cc9ff", transparent: true, opacity: 0.9, depthTest: false })),
+  marker: shared(new THREE.MeshBasicMaterial({ color: "#ff3b1f", transparent: true, opacity: 0.9, depthTest: false })),
 };
 
 const pcbMat = (color, map = null) => new THREE.MeshStandardMaterial({ color: map ? "#ffffff" : color, map, roughness: 0.55, metalness: 0.08 });

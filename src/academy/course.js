@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { tween, wait, ease, stopTweens } from "./anim.js?v=36";
 import * as parts from "./parts.js?v=36";
 
-const PULSE = new THREE.Color("#4cc9ff");
+const PULSE = new THREE.Color("#ff3b1f");
 
 export class LessonContext {
   constructor(stage, ui) {
@@ -229,12 +229,12 @@ export class LessonContext {
       if (canvas.width !== w * r) { canvas.width = w * r; canvas.height = h * r; }
       g.setTransform(r, 0, 0, r, 0, 0);
       g.clearRect(0, 0, w, h);
-      g.strokeStyle = "rgba(120,200,255,0.12)";
+      g.strokeStyle = "rgba(241,239,233,0.1)";
       g.lineWidth = 1;
       for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo((w / 8) * i, 0); g.lineTo((w / 8) * i, h); g.stroke(); }
       for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (h / 4) * i); g.lineTo(w, (h / 4) * i); g.stroke(); }
-      g.fillStyle = "rgba(160,190,220,0.6)";
-      g.font = "10px system-ui";
+      g.fillStyle = "rgba(241,239,233,0.55)";
+      g.font = "10px \"Space Grotesk\", system-ui";
       g.fillText(labels[1], 4, 11);
       g.fillText(labels[0], 4, h - 4);
       const lane = h / channels.length;
