@@ -49,104 +49,242 @@ let TOKEN: String = {
 // ---- Updates -------------------------------------------------------------------------------
 
 // The app updates itself from the "mac-latest" release: version.txt there holds the
-// newest build number (CFBundleVersion). When it is newer, the zip downloads in the
-// background and Yaver installs it by itself: a small script swaps the app and
-// reopens it a few seconds later. No downloads or buttons for Mustafa.
+// newest build number (CFBundleVersion, the build server's run number). When it is
+// newer, the zip downloads in the background and Yaver installs it by itself: a small
+// script waits for the app to quit, swaps the app and reopens it a few seconds later.
+// No downloads or buttons for Mustafa, ever. Every step goes to the app log.
 let RELEASE = ProcessInfo.processInfo.environment["YAVER_UPDATE_URL"] ?? "https://github.com/mskorkmaz08-del/yaver-m2/releases/download/mac-latest/"
 // The build server's tests run the app from a temp folder: don't move it to Applications.
 let NO_MOVE = ProcessInfo.processInfo.environment["YAVER_NO_MOVE"] == "1"
-let BUILD: Int = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+let APP_NAME = "Yaver Mark II.app"
 
+// An app's build number, from its Info.plist (0 when there is none or it isn't a number).
+func buildOf(_ app: URL) -> Int {
+  let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+  return Int((info?["CFBundleVersion"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+}
+let BUILD: Int = buildOf(Bundle.main.bundleURL)
+
+// All of the updater's state lives on the main thread.
 final class Updater {
   var busy = false
-  var ready: URL? = nil          // the new app, unpacked and waiting
+  var ready: URL? = nil          // the new app, unpacked and checked, waiting to be installed
   var readyBuild = 0
+  var lastCheck = Date.distantPast
+  var retry: DispatchWorkItem?
   var onReady: ((Int) -> Void)?
-  var onStatus: ((String) -> Void)?
+  var onStatus: ((String) -> Void)?      // one short line for the app menu
+  var onManual: ((String) -> Void)?      // the answer to "Check for Updates…"
+  let defaults = UserDefaults.standard
   let session: URLSession = {
     let c = URLSessionConfiguration.ephemeral
-    c.requestCachePolicy = .reloadIgnoringLocalCacheData
-    c.timeoutIntervalForRequest = 30
+    // Never an old version.txt: no local cache, and ask GitHub's CDN for a fresh copy.
+    c.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+    c.urlCache = nil
+    c.httpAdditionalHeaders = ["Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": "YaverMarkII-Mac/\(BUILD)"]
+    c.timeoutIntervalForRequest = 60
     c.timeoutIntervalForResource = 1800
     return URLSession(configuration: c)
   }()
 
   var appURL: URL { Bundle.main.bundleURL }
-  // An app opened straight from Downloads runs from a read-only copy macOS makes.
-  var canReplace: Bool {
-    !appURL.path.contains("/AppTranslocation/") && FileManager.default.isWritableFile(atPath: appURL.deletingLastPathComponent().path)
+
+  // Where the new build goes: in place of this one if macOS lets the app replace
+  // itself there; otherwise (opened from a read-only disk image, from a copy macOS
+  // made of a downloaded app, or a folder he can't write) into Applications.
+  var installTarget: URL {
+    let fm = FileManager.default
+    let parent = appURL.deletingLastPathComponent()
+    let readOnly = (try? parent.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly ?? false
+    if !appURL.path.contains("/AppTranslocation/") && !readOnly && fm.isWritableFile(atPath: parent.path) { return appURL }
+    let system = URL(fileURLWithPath: "/Applications", isDirectory: true)
+    let dir = fm.isWritableFile(atPath: system.path) ? system : home.appendingPathComponent("Applications", isDirectory: true)
+    return dir.appendingPathComponent(APP_NAME)
   }
 
-  func check(manual: Bool = false) {
-    if let _ = ready { onReady?(readyBuild); return }
-    if busy { if manual { onStatus?("Already downloading an update…") }; return }
+  // A build that failed to install three times isn't tried again by itself (no
+  // restart loop); "Check for Updates…" tries again.
+  var triedBuild: Int { defaults.integer(forKey: "updateTriedBuild") }
+  var tries: Int { defaults.integer(forKey: "updateTries") }
+
+  // Called once at launch: did the last install work?
+  func launched() {
+    if triedBuild > 0 {
+      if BUILD >= triedBuild { log("update: now running build \(BUILD) (installed build \(triedBuild) after \(tries) tries)"); defaults.removeObject(forKey: "updateTriedBuild"); defaults.removeObject(forKey: "updateTries") }
+      else { log("update: build \(triedBuild) didn't install (try \(tries)); still build \(BUILD)") }
+    }
+    try? FileManager.default.removeItem(at: supportDir.appendingPathComponent("update", isDirectory: true))
+  }
+
+  func check(manual: Bool = false, reason: String) {
+    if let app = ready, FileManager.default.fileExists(atPath: app.path) { onReady?(readyBuild); return }
+    ready = nil
+    if busy { if manual { onManual?("Already checking for an update…") }; return }
+    // Waking up, coming back to the app: at most one check every 2 minutes.
+    if !manual && Date().timeIntervalSince(lastCheck) < 120 { return }
     busy = true
-    var req = URLRequest(url: URL(string: RELEASE + "version.txt")!)
-    req.cachePolicy = .reloadIgnoringLocalCacheData
-    session.dataTask(with: req) { data, resp, _ in
+    lastCheck = Date()
+    retry?.cancel(); retry = nil
+    if manual { onStatus?("Checking for updates…") }
+    // A new address each time, so no cache on the way can answer with an old number.
+    let url = URL(string: RELEASE + "version.txt?t=\(Int(Date().timeIntervalSince1970))")!
+    var req = URLRequest(url: url)
+    req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+    session.dataTask(with: req) { data, resp, err in
       let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-      let latest = Int(String(data: data ?? Data(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0
-      log("update check: this \(BUILD), latest \(latest) (HTTP \(code))")
-      guard code == 200, latest > BUILD else {
-        self.busy = false
-        if manual { DispatchQueue.main.async { self.onStatus?(code == 200 ? "Yaver Mark II is up to date (build \(BUILD))." : "Couldn't reach the update server. Check the internet and try again.") } }
-        return
-      }
-      if manual { DispatchQueue.main.async { self.onStatus?("Downloading build \(latest)…") } }
-      self.download(latest, manual: manual)
+      let text = String(data: data ?? Data(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      DispatchQueue.main.async { self.checked(text, code, err, manual: manual, reason: reason) }
     }.resume()
+  }
+
+  private func checked(_ text: String, _ code: Int, _ err: Error?, manual: Bool, reason: String) {
+    let latest = Int(text) ?? 0
+    var detail = "HTTP \(code)"
+    if let err = err { detail += ", " + err.localizedDescription }
+    if latest == 0 { detail += ", answer: " + String(text.prefix(40)) }
+    log("update check (\(reason)): this build \(BUILD), latest \(latest) (\(detail))")
+    guard code == 200, latest > 0 else {
+      busy = false
+      onStatus?("Couldn't check for updates · build \(BUILD)")
+      if manual { onManual?("Couldn't reach the update server. Yaver tries again by itself.") }
+      retryLater(180)
+      return
+    }
+    guard latest > BUILD else {
+      busy = false
+      onStatus?("Up to date · build \(BUILD)")
+      if manual { onManual?("Yaver Mark II is up to date (build \(BUILD)).") }
+      return
+    }
+    if manual && triedBuild == latest { defaults.set(0, forKey: "updateTries") }
+    if triedBuild == latest && tries >= 3 {
+      busy = false
+      log("update: build \(latest) failed to install \(tries) times; not trying again by itself (Check for Updates… tries again)")
+      onStatus?("Build \(latest) didn't install · see Help › Show Log")
+      return
+    }
+    onStatus?("Downloading build \(latest)…")
+    if manual { onManual?("Downloading build \(latest)… Yaver restarts by itself when it's ready.") }
+    download(latest, manual: manual)
+  }
+
+  private func retryLater(_ seconds: Double) {
+    guard retry == nil else { return }
+    let w = DispatchWorkItem { [weak self] in self?.retry = nil; self?.check(reason: "retry") }
+    retry = w
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
+  }
+
+  private func failed(_ why: String, manual: Bool) {
+    busy = false
+    log("update failed: \(why)")
+    onStatus?("Update failed · trying again soon · build \(BUILD)")
+    if manual { onManual?("The update didn't download (\(why)). Yaver tries again by itself.") }
+    retryLater(300)
   }
 
   private func download(_ build: Int, manual: Bool) {
-    session.downloadTask(with: URL(string: RELEASE + "Yaver-Mark-II-Mac.zip")!) { tmp, resp, err in
-      defer { self.busy = false }
+    let url = URL(string: RELEASE + "Yaver-Mark-II-Mac.zip?build=\(build)")!
+    log("update: downloading \(url.absoluteString)")
+    let started = Date()
+    // Runs on the session's queue: the downloaded file is gone once this returns.
+    session.downloadTask(with: url) { tmp, resp, err in
       let fm = FileManager.default
+      let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+      let fail = { (why: String) in DispatchQueue.main.async { self.failed(why, manual: manual) } }
+      guard let tmp = tmp, code == 200 else { return fail("download: HTTP \(code) " + (err?.localizedDescription ?? "")) }
+      let size = (try? fm.attributesOfItem(atPath: tmp.path)[.size] as? Int) ?? 0
+      log("update: downloaded \(size / 1_000_000) MB in \(Int(Date().timeIntervalSince(started))) s from \(resp?.url?.host ?? "?")")
       let dir = supportDir.appendingPathComponent("update", isDirectory: true)
       try? fm.removeItem(at: dir)
       try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-      guard let tmp = tmp, (resp as? HTTPURLResponse)?.statusCode == 200 else {
-        log("update download failed: \(err?.localizedDescription ?? "HTTP")")
-        if manual { DispatchQueue.main.async { self.onStatus?("The download failed. Try again later.") } }
-        return
-      }
       let zip = dir.appendingPathComponent("update.zip")
-      try? fm.moveItem(at: tmp, to: zip)
+      do { try fm.moveItem(at: tmp, to: zip) } catch { return fail("keeping the download: \(error.localizedDescription)") }
       let r = run("/usr/bin/ditto", ["-x", "-k", zip.path, dir.path], timeout: 300)
       try? fm.removeItem(at: zip)
-      let app = dir.appendingPathComponent("Yaver Mark II.app")
-      let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
-      let got = Int(info?["CFBundleVersion"] as? String ?? "") ?? 0
-      guard r.status == 0, got >= build, fm.fileExists(atPath: app.appendingPathComponent("Contents/MacOS/YaverMarkII").path) else {
-        log("update unpack failed: code \(r.status), build \(got)")
-        if manual { DispatchQueue.main.async { self.onStatus?("The update didn't unpack. Try again later.") } }
-        return
-      }
+      guard r.status == 0 else { return fail("unzip: \(String(decoding: r.err, as: UTF8.self).prefix(200))") }
+      let app = dir.appendingPathComponent(APP_NAME)
+      let got = buildOf(app)
+      guard fm.isExecutableFile(atPath: app.appendingPathComponent("Contents/MacOS/YaverMarkII").path) else { return fail("the zip holds no app") }
+      // An older zip than version.txt promised (a cache on the way): wait and try again.
+      guard got >= build else { return fail("the zip holds build \(got), not \(build)") }
+      // Not "downloaded from the internet" (no Gatekeeper question), and the
+      // signature still intact, or macOS would refuse to open it.
+      _ = run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
       _ = run("/usr/bin/xattr", ["-cr", app.path])
-      log("update ready: build \(got)")
-      DispatchQueue.main.async { self.ready = app; self.readyBuild = got; self.onReady?(got) }
+      let sig = run("/usr/bin/codesign", ["--verify", "--deep", app.path], timeout: 120)
+      guard sig.status == 0 else { return fail("signature check: \(String(decoding: sig.err, as: UTF8.self).prefix(200))") }
+      log("update: build \(got) unpacked and checked, ready to install")
+      DispatchQueue.main.async { self.busy = false; self.ready = app; self.readyBuild = got; self.onReady?(got) }
     }.resume()
   }
 
-  // Quit, swap the app in place, open the new one.
+  // Quit; a script waits for this copy to end, swaps in the new app and opens it.
   func install() {
     guard let new = ready else { return }
+    let build = readyBuild
+    let attempt = (triedBuild == build ? tries : 0) + 1
+    defaults.set(build, forKey: "updateTriedBuild")
+    defaults.set(attempt, forKey: "updateTries")
+    let target = installTarget
+    log("update: installing build \(build) at \(target.path) (now at \(appURL.path)), try \(tries)")
+    onStatus?("Updating to build \(build)…")
     let script = supportDir.appendingPathComponent("install-update.sh")
-    let old = appURL.path
-    let sh = """
-    #!/bin/bash
-    while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.3; done
-    rm -rf "\(old).old"
-    mv "\(old)" "\(old).old" && mv "\(new.path)" "\(old)" && rm -rf "\(old).old" || { [ -d "\(old)" ] || mv "\(old).old" "\(old)"; }
-    open "\(old)"
-    """
-    try? sh.write(to: script, atomically: true, encoding: .utf8)
+    try? INSTALL_SCRIPT.write(to: script, atomically: true, encoding: .utf8)
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/bin/bash")
-    p.arguments = [script.path]
-    try? p.run()
+    p.arguments = [script.path, "\(ProcessInfo.processInfo.processIdentifier)", new.path, target.path, appURL.path,
+                   supportDir.appendingPathComponent("app.log").path, "\(build)"]
+    p.standardInput = FileHandle.nullDevice
+    p.standardOutput = FileHandle.nullDevice
+    p.standardError = FileHandle.nullDevice
+    do { try p.run() } catch { log("update: couldn't start the install script: \(error)"); ready = nil; return }
     NSApp.terminate(nil)
   }
 }
+
+// Swaps the app once it has quit. Arguments: pid, new app, where it goes, where the
+// running copy is, the log, the build. The new app is copied next to where it goes,
+// the old one renamed out of the way and the new one renamed in, so there is never a
+// half-copied app; if that place refuses, it goes to ~/Applications instead (and the
+// app opens the newest copy at launch). Then it opens whichever app it put in place.
+let INSTALL_SCRIPT = """
+#!/bin/bash
+PID="$1"; NEW="$2"; TARGET="$3"; OLD="$4"; LOG="$5"; BUILD="$6"
+trap '' HUP INT TERM
+exec </dev/null >>"$LOG" 2>&1
+say() { echo "$(date '+%Y-%m-%d %H:%M:%S %z') updater: $*"; }
+say "build $BUILD: waiting for Yaver (pid $PID) to quit"
+for i in $(seq 1 150); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
+if kill -0 "$PID" 2>/dev/null; then say "still running after 30 s; stopping it"; kill -9 "$PID" 2>/dev/null; sleep 1; fi
+NAME="$(basename "$TARGET")"
+place() {
+  local dest="$1" d stage trash
+  d="$(dirname "$dest")"; stage="$d/.$NAME.new-$$"; trash="$d/.$NAME.old-$$"
+  mkdir -p "$d" || return 1
+  rm -rf "$stage"
+  /usr/bin/ditto "$NEW" "$stage" || { say "couldn't copy the new app into $d"; rm -rf "$stage"; return 1; }
+  /usr/bin/xattr -dr com.apple.quarantine "$stage" 2>/dev/null
+  if [ -e "$dest" ] && ! mv "$dest" "$trash"; then say "couldn't move the old app aside in $d"; rm -rf "$stage"; return 1; fi
+  if ! mv "$stage" "$dest"; then
+    say "couldn't put the new app in $d"; rm -rf "$stage"; [ -e "$trash" ] && mv "$trash" "$dest"; return 1
+  fi
+  if [ -e "$trash" ]; then rm -rf "$trash" 2>/dev/null || mv "$trash" "$HOME/.Trash/$NAME.old-$$" 2>/dev/null || say "left $trash behind"; fi
+  say "put build $BUILD at $dest"
+}
+FINAL="$TARGET"
+if ! place "$TARGET"; then
+  FINAL="$HOME/Applications/$NAME"
+  if [ "$TARGET" = "$FINAL" ] || ! place "$FINAL"; then say "build $BUILD didn't install; reopening the old app"; FINAL="$OLD"; fi
+fi
+rm -rf "$NEW"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$FINAL" >/dev/null 2>&1
+for i in 1 2 3 4 5; do
+  if /usr/bin/open "$FINAL"; then say "opened $FINAL"; exit 0; fi
+  sleep 2
+done
+say "couldn't open $FINAL"
+"""
 
 // ---- Claude Code -------------------------------------------------------------------------
 
@@ -456,14 +594,23 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
   func showProblem(_ title: String, _ detail: String) {
     let esc = { (t: String) in t.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
     let html = """
-    <!doctype html><meta charset="utf-8"><body style="background:#0b0f17;color:#e8eefc;font:15px -apple-system,sans-serif;padding:48px;line-height:1.5">
-    <h2 style="color:#7cc4ff">\(esc(title))</h2><p>\(esc(detail))</p>
-    <p><a href="yaver-retry:" style="color:#0b0f17;background:#7cc4ff;padding:9px 18px;border-radius:8px;text-decoration:none;font-weight:600">Try again</a></p>
-    <p style="color:#8894aa;font-size:12px">If it keeps happening, send Claude a photo of this screen. Details: macOS \(ProcessInfo.processInfo.operatingSystemVersionString), build \(BUILD).</p>
+    <!doctype html><meta charset="utf-8"><body style="background:#000;color:#f1efe9;font:15px -apple-system,sans-serif;padding:48px;line-height:1.5">
+    <h2 style="font-weight:800;letter-spacing:-.01em;border-left:3px solid #ff3b1f;padding-left:14px">\(esc(title))</h2><p>\(esc(detail))</p>
+    <p><a href="yaver-retry:" style="color:#000;background:#f1efe9;padding:10px 20px;text-decoration:none;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:13px">Try again</a></p>
+    <p style="color:#6d6a64;font-size:12px">If it keeps happening, send Claude a photo of this screen. Details: macOS \(ProcessInfo.processInfo.operatingSystemVersionString), build \(BUILD).</p>
     """
     web.loadHTMLString(html, baseURL: nil)
   }
   var onRetry: () -> Void = {}
+
+  // A small note at the top of the page that goes away by itself (updates).
+  func toast(_ text: String, seconds: Double = 6) {
+    guard let data = try? JSONSerialization.data(withJSONObject: [text]), let arg = String(data: data, encoding: .utf8) else { return }
+    let js = "(function(t){var d=document.getElementById('yaver-mac-note');if(!d){d=document.createElement('div');d.id='yaver-mac-note';d.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;background:#000;color:#f1efe9;border:1px solid rgba(241,239,233,.25);border-left:3px solid #ff3b1f;padding:9px 16px;font:500 12px \"Space Grotesk\",-apple-system,sans-serif;letter-spacing:.08em;text-transform:uppercase;pointer-events:none';document.documentElement.appendChild(d)}d.textContent=t[0];clearTimeout(d._t);d._t=setTimeout(function(){d.remove()},\(Int(seconds * 1000)))})(\(arg))"
+    web.evaluateJavaScript(js, completionHandler: nil)
+  }
+  // Shown once the page has loaded (e.g. "Updated to build N").
+  var pendingToast: String? = nil
 
   // The page's renderer crashed (e.g. out of memory): that leaves a white window, so reload.
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -508,8 +655,12 @@ final class YaverWindow: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptM
         log("page: \(out ?? err.map { String(describing: $0) } ?? "?")")
       }
       // Errors on the page show as a small strip at the top, so a broken screen explains itself.
-      let js = "(function(){var e=window.__yaverErrors||[];if(!e.length||document.getElementById('yaver-errs'))return;var d=document.createElement('div');d.id='yaver-errs';d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#5a1620;color:#fff;font:12px -apple-system,sans-serif;padding:6px 12px;white-space:pre-wrap';d.textContent='Yaver hit an error (send Claude a photo of this): '+e.slice(0,4).join(' | ');d.onclick=function(){d.remove()};document.documentElement.appendChild(d)})()"
+      let js = "(function(){var e=window.__yaverErrors||[];if(!e.length||document.getElementById('yaver-errs'))return;var d=document.createElement('div');d.id='yaver-errs';d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#000;color:#f1efe9;border-bottom:2px solid #ff3b1f;font:12px -apple-system,sans-serif;padding:6px 12px;white-space:pre-wrap';d.textContent='Yaver hit an error (send Claude a photo of this): '+e.slice(0,4).join(' | ');d.onclick=function(){d.remove()};document.documentElement.appendChild(d)})()"
       if webView.url?.host == "127.0.0.1" { webView.evaluateJavaScript(js, completionHandler: nil) }
+    }
+    if let note = pendingToast, webView.url?.host == "127.0.0.1" {
+      pendingToast = nil
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.toast(note, seconds: 7) }
     }
   }
 
@@ -527,6 +678,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let yaver = YaverWindow()
   let updater = Updater()
   var updateTimer: Timer?
+  var updatesStarted = false
+  let updateItem = NSMenuItem(title: "Build \(BUILD)", action: nil, keyEquivalent: "")
   var setupWindow: NSWindow!
   let status = NSTextField(labelWithString: "Checking Claude…")
   let serverLine = NSTextField(labelWithString: "")
@@ -597,9 +750,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     return true
   }
 
+  // A newer copy in Applications (put there by an update that couldn't replace this
+  // one)? Open that instead, so an old copy in the Dock or Downloads never wins.
+  func openNewerCopy() -> Bool {
+    if NO_MOVE { return false }
+    let me = Bundle.main.bundleURL.standardizedFileURL.path
+    for dir in ["/Applications", home.path + "/Applications"] {
+      let other = URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent(APP_NAME)
+      let b = buildOf(other)
+      guard other.standardizedFileURL.path != me, b > BUILD else { continue }
+      log("a newer copy (build \(b)) is at \(other.path); opening it instead")
+      let p = Process()
+      p.executableURL = URL(fileURLWithPath: "/bin/bash")
+      p.arguments = ["-c", "sleep 1; open \"$0\"", other.path]
+      try? p.run()
+      return true
+    }
+    return false
+  }
+
+  // After an update, WebKit's cache of the app's files goes (old pages, scripts and
+  // styles); the page's own data (localStorage, IndexedDB, downloaded models) stays.
+  func clearWebCacheIfNew(then: @escaping () -> Void) {
+    let last = UserDefaults.standard.integer(forKey: "lastRunBuild")
+    UserDefaults.standard.set(BUILD, forKey: "lastRunBuild")
+    guard last != BUILD else { return then() }
+    if last != 0 { yaver.pendingToast = "Yaver Mark II updated · build \(BUILD)" }
+    let types: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache]
+    WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: Date(timeIntervalSince1970: 0)) {
+      log("build changed (\(last) → \(BUILD)): cleared the web cache")
+      then()
+    }
+  }
+
   func applicationDidFinishLaunching(_ note: Notification) {
     log("start: build \(BUILD), macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(Bundle.main.bundlePath)")
+    if openNewerCopy() { NSApp.terminate(nil); return }
     if moveToApplications() { NSApp.terminate(nil); return }
+    updater.launched()
     closeOtherCopies()
     buildMenu()
     yaver.build()
@@ -614,36 +802,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       guard let self = self else { return }
       if self.server.running { self.yaver.load() } else { self.server.tries = 0; self.closeOtherCopies(); self.startServer() }
     }
-    startServer()
+    clearWebCacheIfNew { [weak self] in self?.startServer() }
     yaver.show()
     refresh()
     startUpdates()
   }
 
-  // Check right after opening, every 30 minutes, and when the Mac wakes up.
-  // A new build installs by itself.
+  // Check right after opening, every 10 minutes, when the Mac wakes up and when he
+  // comes back to the app. A new build installs by itself; nothing ever asks him.
   func startUpdates() {
     updater.onReady = { [weak self] b in self?.installNow(b) }
-    updater.onStatus = { msg in
-      let a = NSAlert(); a.messageText = "Updates"; a.informativeText = msg; a.runModal()
-    }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.updater.check() }
-    updateTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in self?.updater.check() }
+    updater.onStatus = { [weak self] msg in self?.updateItem.title = msg }
+    updater.onManual = { [weak self] msg in self?.yaver.toast(msg) }
+    updatesStarted = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.updater.check(reason: "launch") }
+    updateTimer = Timer.scheduledTimer(withTimeInterval: 10 * 60, repeats: true) { [weak self] _ in self?.updater.check(reason: "timer") }
+    updateTimer?.tolerance = 60
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-      DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self?.updater.check() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 20) { self?.updater.check(reason: "wake") }
     }
   }
 
   // Install at once: a short note on the page, then the app swaps itself and reopens.
   func installNow(_ build: Int) {
-    guard updater.canReplace else { log("update \(build) ready but the app can't replace itself here"); return }
-    log("installing build \(build)")
-    let js = "(function(){var d=document.createElement('div');d.textContent='Updating Yaver Mark II… back in a few seconds';d.style.cssText='position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483647;background:#0b1626;color:#7cc4ff;border:1px solid #7cc4ff;border-radius:8px;padding:8px 16px;font:13px -apple-system,sans-serif';document.documentElement.appendChild(d)})()"
-    yaver.web.evaluateJavaScript(js, completionHandler: nil)
+    log("update: build \(build) is ready; restarting into it")
+    updateItem.title = "Updating to build \(build)…"
+    yaver.toast("Updating to build \(build) · back in a few seconds", seconds: 30)
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.updater.install() }
   }
 
-  @objc func updatesClicked() { updater.check(manual: true) }
+  @objc func updatesClicked() { updater.check(manual: true, reason: "menu") }
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     if !hasVisibleWindows { yaver.show() }
@@ -651,7 +839,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
   // Closing the window quits: Yaver and its Claude helper stop together.
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-  func applicationDidBecomeActive(_ note: Notification) { refresh() }
+  func applicationDidBecomeActive(_ note: Notification) {
+    refresh()
+    if updatesStarted { updater.check(reason: "active") }
+  }
 
   func buildMenu() {
     let main = NSMenu()
@@ -666,6 +857,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     menu("Yaver Mark II", [
       item("Claude Setup…", #selector(showSetupClicked), ",", target: self),
       item("Check for Updates…", #selector(updatesClicked), "u", target: self),
+      updateItem,
       .separator(),
       item("Hide Yaver Mark II", #selector(NSApplication.hide(_:)), "h"),
       item("Quit Yaver Mark II", #selector(NSApplication.terminate(_:)), "q"),
