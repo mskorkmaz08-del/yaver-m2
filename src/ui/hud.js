@@ -1,16 +1,16 @@
-// The home screen's hologram display: the clock, the system status panel,
-// the ticker and the hologram (holo.js). It only reads what the assistant already shows (its state, the
+// The home screen's Monolith display: the clock, the system status panel,
+// the status line and Yaver's core (core.js). It only reads what the assistant already shows (its state, the
 // Voice and Hand camera switches, the network), so it never changes how
 // anything works.
 
-import "./holo.js?v=35";
+import "./core.js?v=36";
 
 const $ = (id) => document.getElementById(id);
 const yaver = $("yaver");
 const started = Date.now();
 
 const CORE = { idle: "Standby", listening: "Listening", thinking: "Processing", speaking: "Speaking" };
-const TICKER = { idle: "Systems online", listening: "Listening", thinking: "Processing request", speaking: "Responding" };
+const TICKER = { idle: "Standing by", listening: "Listening", thinking: "Processing request", speaking: "Responding" };
 
 function row(name, text, level = "ok") {
   const el = document.querySelector(`[data-sys="${name}"]`);
