@@ -84,9 +84,13 @@ Click **Tutor** on the home screen, or just ask Yaver something to learn: "show 
 
 ## Talking to Yaver
 
-**Fastest: Gemini Live.** Click "Add free Gemini key" under the orb and paste a free key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) once; it stays in this browser (Mark One's key is used automatically if it's there). Then "Yaver", the orb or Space starts a real-time voice conversation: your voice streams to Google and Yaver answers in under a second in the "Charon" voice. You can interrupt just by talking, it can search the web, and it runs studio commands. The conversation ends after 20 seconds of silence or a click on the orb.
+**The microphone is off until you talk**, like Claude's voice mode. Click the orb (its core) or press **Space** (when not typing) to talk: that starts one conversation, shows "Listening", and the microphone switches itself off when the conversation is over. Click the orb again, press Space again or click **Stop listening** to end it at once. Typed messages never turn the microphone on; Yaver still speaks its replies while the **Voice** switch is on (Voice off: silent, typing only).
 
-Without a key: say **"Yaver"** and then your request, click the orb, or hold **Space** and talk. You can also type. Yaver answers out loud, as soon as you stop talking, and then keeps listening for about 8 seconds so you can reply without saying "Yaver" again. A new request interrupts whatever Yaver was saying. The transcript is hidden; "Show text" brings it back.
+**Always listen** (a switch under the orb, off unless you turn it on, remembered in this browser as `yaver-wake-on`) keeps the microphone on and wakes Yaver when you say **"Yaver"**, as before. A small red dot on the orb shows it's on.
+
+**Fastest: Gemini Live.** Click "Add free Gemini key" under the orb and paste a free key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) once; it stays in this browser (Mark One's key is used automatically if it's there). Then the orb, Space (or "Yaver", with Always listen on) starts a real-time voice conversation: your voice streams to Google and Yaver answers in under a second in the "Charon" voice. You can interrupt just by talking, it can search the web, and it runs studio commands. The conversation ends after 20 seconds of silence or a click on the orb.
+
+Without a key: click the orb or press **Space** and talk (or, with Always listen on, say **"Yaver"** and then your request). You can also type. Yaver answers out loud, as soon as you stop talking, and then keeps listening for about 8 seconds so you can reply; after that the microphone goes off again (with Always listen on, it goes back to waiting for "Yaver"). A new request interrupts whatever Yaver was saying. The transcript is hidden; "Show text" brings it back.
 
 - **Studio commands** run instantly, and from the home screen they open the Studio first. Examples: "add two red cubes", "delete it", "make it bigger", "paint it green", "zoom in", "clear the scene", "show the gestures".
 - **Brain**, with nothing to type in:
